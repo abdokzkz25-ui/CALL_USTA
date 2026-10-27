@@ -6,7 +6,7 @@ import { Screen, TopBar, Card } from '../components/ui';
 import { Check } from '../components/Icon';
 import { colors, radii } from '../theme';
 import { useI18n, languages } from '../i18n';
-import { supabase } from '../lib/supabase';
+import { signOut } from '../lib/demoAuth';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
@@ -53,8 +53,8 @@ export default function SettingsScreen({ navigation, route }: Props) {
           </Card>
         </Pressable>
         <Pressable
-          onPress={async () => {
-            await supabase.auth.signOut();
+          onPress={() => {
+            signOut();
             navigation.reset({ index: 0, routes: [{ name: 'Welcome' }] });
           }}
         >

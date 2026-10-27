@@ -1,22 +1,17 @@
-import { createClient } from "@/lib/supabase/server";
+import { db } from "@/lib/demo/db";
 import { CreateFleetForm } from "./CreateFleetForm";
 
 export default async function CreateFleetPage() {
-  const supabase = await createClient();
-  const { data: paymentMethods } = await supabase
-    .from("payment_methods")
-    .select("id, name")
-    .order("name");
+  const paymentMethods = [...db.payment_methods].sort((a, b) => a.name.localeCompare(b.name, "tr"));
 
   return (
-    <div style={{ maxWidth: 480 }}>
-      <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>Create your fleet</h1>
-      <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 24 }}>
-        Tell us about your company. We review every new fleet before its drivers can request a
-        job — but your drivers can start joining and filling out their own profiles right away,
-        no need to wait on that.
+    <div className="card p-6 sm:p-8">
+      <h1 className="mb-1 text-xl font-bold">Filonuzu oluşturun</h1>
+      <p className="mb-6 text-sm text-muted">
+        Şirketinizi tanıyalım. Her yeni filoyu, şoförleri iş talebi açmadan önce inceliyoruz — ama
+        şoförleriniz beklemeden hemen katılıp kendi profillerini doldurmaya başlayabilir.
       </p>
-      <CreateFleetForm paymentMethods={paymentMethods ?? []} />
+      <CreateFleetForm paymentMethods={paymentMethods} />
     </div>
   );
 }

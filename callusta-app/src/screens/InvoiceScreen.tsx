@@ -6,17 +6,19 @@ import * as Sharing from 'expo-sharing';
 import { RootStackParamList } from '../navigation/types';
 import { Screen, Card, PrimaryButton } from '../components/ui';
 import { Check, Star } from '../components/Icon';
+import { Bump, PopIn, Ripple, Rise } from '../components/Motion';
 import { colors, radii } from '../theme';
 import { jobsRepository, QuoteView } from '../data/jobsRepository';
 import { paymentState, driverAccount, lineItemI18nKey } from '../data/fixtures';
 import { describeIssue } from '../data/issues';
 import { buildReceiptHtml } from '../lib/receiptHtml';
-import { useI18n } from '../i18n';
+import { useI18n, localeFor } from '../i18n';
+import { formatTRY } from '../lib/money';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Invoice'>;
 
 export default function InvoiceScreen({ navigation }: Props) {
-  const { t, isRTL } = useI18n();
+  const { t, isRTL, lang } = useI18n();
   const [quote, setQuote] = useState<QuoteView | null>(null);
   const [rating, setRating] = useState(4);
   const [favorite, setFavorite] = useState(false);
@@ -33,14 +35,14 @@ export default function InvoiceScreen({ navigation }: Props) {
     if (!issue) return;
     setGenerating(true);
     try {
-      const { uri } = await Print.printToFileAsync({ html: buildReceiptHtml(t, issue.summary, isRTL), base64: false });
+      const { uri } = await Print.printToFileAsync({ html: buildReceiptHtml(t, issue.summary, isRTL, lang), base64: false });
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Call Usta Receipt' });
+        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: t('invoice.receiptDialogTitle') });
       } else {
-        Alert.alert('Receipt generated', `Saved to ${uri}`);
+        Alert.alert(t('invoice.receiptSavedTitle'), t('invoice.receiptSavedBody', { uri }));
       }
     } catch (e) {
-      Alert.alert('Could not generate receipt', String(e));
+      Alert.alert(t('invoice.receiptErrorTitle'), String(e));
     } finally {
       setGenerating(false);
     }
@@ -74,15 +76,20 @@ export default function InvoiceScreen({ navigation }: Props) {
   return (
     <Screen navigation={navigation}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.doneIcon}>
-          <Check size={30} color="#fff" />
+        <View style={styles.doneWrap}>
+          <Ripple size={64} count={2} duration={1200} scaleTo={2.4} loop={false} />
+          <PopIn style={styles.doneIcon}>
+            <Check size={30} color="#fff" />
+          </PopIn>
         </View>
-        <Text style={styles.doneTitle}>{t('invoice.jobCompleted')}</Text>
-        <Text style={[styles.muted, { textAlign: 'center' }]}>
-          {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-        </Text>
+        <Rise i={3}>
+          <Text style={styles.doneTitle}>{t('invoice.jobCompleted')}</Text>
+          <Text style={[styles.muted, { textAlign: 'center' }]}>
+            {new Date().toLocaleDateString(localeFor(lang), { month: 'short', day: 'numeric', year: 'numeric' })}
+          </Text>
+        </Rise>
 
-        <Card>
+        <Rise i={4}><Card>
           <View style={[styles.line, isRTL && styles.rowReverse]}>
             <Text style={styles.lineBold}>{quote.mechanicName}</Text>
             <Text />
@@ -93,18 +100,18 @@ export default function InvoiceScreen({ navigation }: Props) {
           {quote.lineItems.map((li) => (
             <View key={li.key} style={[styles.line, isRTL && styles.rowReverse]}>
               <Text style={styles.lineText}>{t(lineItemI18nKey[li.key] ?? li.key)}</Text>
-              <Text style={styles.lineText}>${li.amount}</Text>
+              <Text style={styles.lineText}>{formatTRY(li.amount)}</Text>
             </View>
           ))}
           <View style={[styles.total, isRTL && styles.rowReverse]}>
             <Text style={styles.totalText}>{t('invoice.totalPaid')}</Text>
-            <Text style={styles.totalText}>${quote.total.toFixed(2)}</Text>
+            <Text style={styles.totalText}>{formatTRY(quote.total)}</Text>
           </View>
-        </Card>
+        </Card></Rise>
 
         {paymentState.method === 'fleet' && (
           <Text style={[styles.muted, { textAlign: 'center' }]}>
-            {t('invoice.fleetCopyNote', { fleet: driverAccount.fleetName || 'your fleet' })}
+            {t('invoice.fleetCopyNote', { fleet: driverAccount.fleetName || t('common.yourFleetLower') })}
           </Text>
         )}
 
@@ -120,12 +127,14 @@ export default function InvoiceScreen({ navigation }: Props) {
           <Text style={styles.link}>{generating ? t('invoice.generatingPdf') : t('invoice.downloadReceipt')}</Text>
         </Pressable>
 
-        <View style={styles.rateSection}>
+        <Rise i={6} style={styles.rateSection}>
           <Text style={styles.rateTitle}>{t('invoice.rateMechanic', { name: quote.mechanicName })}</Text>
           <View style={styles.stars}>
             {[1, 2, 3, 4, 5].map((n) => (
               <Pressable key={n} onPress={() => setRating(n)} hitSlop={6}>
-                <Star size={28} filled={n <= rating} color={n <= rating ? colors.accentDark : colors.line} />
+                <Bump trigger={n <= rating}>
+                  <Star size={28} filled={n <= rating} color={n <= rating ? colors.accentDark : colors.line} />
+                </Bump>
               </Pressable>
             ))}
           </View>
@@ -136,7 +145,7 @@ export default function InvoiceScreen({ navigation }: Props) {
             <View style={[styles.checkbox, favorite && styles.checkboxChecked]} />
             <Text style={styles.muted}>{t('invoice.favoriteMechanic')}</Text>
           </Pressable>
-        </View>
+        </Rise>
 
         <PrimaryButton label={t('invoice.submitRating')} onPress={submitRating} disabled={submitting} />
       </ScrollView>
@@ -148,7 +157,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 40, gap: 16 },
   rowReverse: { flexDirection: 'row-reverse' },
-  doneIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.accent, borderWidth: 3, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  doneWrap: { width: 64, height: 64, alignSelf: 'center' },
+  doneIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.accent, borderWidth: 3, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   doneTitle: { textAlign: 'center', fontWeight: '700', fontSize: 18, color: colors.ink },
   muted: { color: colors.muted, fontSize: 13 },
   line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },

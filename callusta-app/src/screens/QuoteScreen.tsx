@@ -4,6 +4,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, Card, PrimaryButton, OutlineButton } from '../components/ui';
 import { Bolt, Camera, ChatBubble } from '../components/Icon';
+import { Rise, useCountUp } from '../components/Motion';
 import { colors } from '../theme';
 import { jobsRepository, QuoteView } from '../data/jobsRepository';
 import { lineItemI18nKey } from '../data/fixtures';
@@ -11,6 +12,7 @@ import { describeIssue } from '../data/issues';
 import { CancelSheet } from '../components/CancelSheet';
 import { notify } from '../components/Toast';
 import { useI18n } from '../i18n';
+import { formatTRY } from '../lib/money';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Quote'>;
 
@@ -74,6 +76,9 @@ export default function QuoteScreen({ navigation }: Props) {
   }, []);
 
   const issue = quote ? describeIssue(t, quote.categoryId, quote.subissueId, quote.description) : null;
+  // Counts up once the quote lands (whole lira while counting, exact at the end).
+  const counted = useCountUp(quote?.total ?? 0, 1300, 700);
+  const totalShown = quote && counted !== quote.total ? Math.round(counted) : quote?.total ?? 0;
 
   const acceptQuote = async () => {
     if (!quote || accepting) return;
@@ -106,7 +111,7 @@ export default function QuoteScreen({ navigation }: Props) {
           <ActivityIndicator color={colors.accentDark} />
           <Text style={[styles.muted, { marginTop: 10 }]}>
             {dropoffAddress != null
-              ? `Your truck is being towed to the shop${dropoffAddress ? ` (${dropoffAddress})` : ''}…`
+              ? t('quote.beingTowed', { address: dropoffAddress ? ` (${dropoffAddress})` : '' })
               : `${t('quote.title')}…`}
           </Text>
         </View>
@@ -118,7 +123,7 @@ export default function QuoteScreen({ navigation }: Props) {
     <Screen navigation={navigation}>
       <TopBar title={t('quote.title')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={[styles.row, isRTL && styles.rowReverse]}>
+        <Rise style={[styles.row, isRTL && styles.rowReverse]}>
           <View style={styles.avatarLg} />
           <View>
             <Text style={styles.mechName}>{quote.mechanicName}</Text>
@@ -127,9 +132,9 @@ export default function QuoteScreen({ navigation }: Props) {
               {quote.mechanicSpecialty}
             </Text>
           </View>
-        </View>
+        </Rise>
 
-        <Card>
+        <Rise i={1}><Card>
           <View style={[styles.row, isRTL && styles.rowReverse]}>
             <Bolt size={18} />
             <Text style={styles.issueTitle}>{issue.summary}</Text>
@@ -140,32 +145,36 @@ export default function QuoteScreen({ navigation }: Props) {
             </View>
             <Text style={styles.muted}>{t('quote.fromRequest')}</Text>
           </View>
-        </Card>
+        </Card></Rise>
 
-        <Card>
-          {quote.lineItems.map((li) => (
-            <View key={li.key} style={styles.line}>
+        <Rise i={2}><Card>
+          {quote.lineItems.map((li, k) => (
+            <Rise key={li.key} i={k} delay={350} y={8} style={styles.line}>
               <Text style={styles.lineText}>{t(lineItemI18nKey[li.key] ?? li.key)}</Text>
-              <Text style={styles.lineText}>${li.amount}</Text>
-            </View>
+              <Text style={styles.lineText}>{formatTRY(li.amount)}</Text>
+            </Rise>
           ))}
           <View style={styles.total}>
             <Text style={styles.totalText}>{t('quote.estimatedTotal')}</Text>
-            <Text style={styles.totalText}>${quote.total}</Text>
+            <Text style={styles.totalText}>{formatTRY(totalShown)}</Text>
           </View>
           <Text style={[styles.muted, { marginTop: 6 }]}>{t('quote.priceNote')}</Text>
-        </Card>
+        </Card></Rise>
 
         <View style={{ flex: 1 }} />
-        <PrimaryButton
-          label={accepting ? '…' : t('quote.acceptBtn', { amount: quote.total })}
-          onPress={acceptQuote}
-          disabled={accepting}
-        />
-        <OutlineButton onPress={() => navigation.navigate('Chat')}>
-          <ChatBubble size={16} />
-          <Text style={styles.outlineText}>{t('quote.chatBtn')}</Text>
-        </OutlineButton>
+        <Rise i={3}>
+          <PrimaryButton
+            label={accepting ? '…' : t('quote.acceptBtn', { amount: formatTRY(quote.total) })}
+            onPress={acceptQuote}
+            disabled={accepting}
+          />
+        </Rise>
+        <Rise i={4}>
+          <OutlineButton onPress={() => navigation.navigate('Chat')}>
+            <ChatBubble size={16} />
+            <Text style={styles.outlineText}>{t('quote.chatBtn')}</Text>
+          </OutlineButton>
+        </Rise>
         <Text style={styles.decline} onPress={() => setCancelOpen(true)}>{t('quote.declineLink')}</Text>
       </ScrollView>
       <CancelSheet visible={cancelOpen} stage="quoted" mechanicName={quote.mechanicName} onConfirm={confirmCancel} onDismiss={() => setCancelOpen(false)} />

@@ -25,15 +25,18 @@ export function DemoMap({ pins, route, height = 220 }: { pins: Pin[]; route?: Co
           longitudeDelta: Math.max(spreadLng * 1.8, 0.04),
         }}
       >
+        {/* Always pass copies: RN deep-freezes objects handed to native views in
+            dev, and pins share live objects (driverCoord, provider positions)
+            that setDriverPin()/the demo DB mutate later. */}
         {pins.map((p) => (
           <Marker
             key={p.id}
-            coordinate={p.coord}
+            coordinate={{ ...p.coord }}
             title={p.label}
             pinColor={p.kind === 'you' ? '#2a6df5' : colors.accentDark}
           />
         ))}
-        {route && route.length > 1 && <Polyline coordinates={route} strokeColor={colors.accentDark} strokeWidth={3} lineDashPattern={[6, 6]} />}
+        {route && route.length > 1 && <Polyline coordinates={route.map((c) => ({ ...c }))}strokeColor={colors.accentDark} strokeWidth={3} lineDashPattern={[6, 6]} />}
       </MapView>
     </View>
   );

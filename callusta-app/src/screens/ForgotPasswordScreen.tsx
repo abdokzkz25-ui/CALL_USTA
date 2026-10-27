@@ -1,11 +1,9 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import * as Linking from 'expo-linking';
 import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, PrimaryButton, Muted } from '../components/ui';
 import { colors, radii } from '../theme';
-import { supabase } from '../lib/supabase';
 import { useI18n } from '../i18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ForgotPassword'>;
@@ -20,18 +18,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
   const submit = async () => {
     setStatus('sending');
     setError(null);
-    // Linking.createURL builds the right scheme for however this build is
-    // running (Expo Go's exp:// proxy in dev, callusta:// once standalone) —
-    // see app.json's "scheme" and App.tsx's Linking listener, which is what
-    // actually receives this link back and establishes the recovery session.
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: Linking.createURL('reset-password'),
-    });
-    if (error) {
-      setError(t('auth.genericError'));
-      setStatus('error');
-      return;
-    }
+    // Demo mode — there's no email service, so nothing is actually sent.
     setStatus('sent');
   };
 
@@ -52,7 +39,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
                   style={[styles.input, { textAlign }]}
                   value={email}
                   onChangeText={setEmail}
-                  placeholder="you@example.com"
+                  placeholder={t('auth.emailPlaceholder')}
                   placeholderTextColor={colors.line}
                   autoCapitalize="none"
                   keyboardType="email-address"

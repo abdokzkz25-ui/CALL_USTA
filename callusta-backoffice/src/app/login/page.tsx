@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { signIn } from "./actions";
+import { AuthShell, AuthTitle } from "@/components/ui";
+import { PasswordField } from "@/components/PasswordField";
 
 export default function LoginPage() {
   const [state, formAction, pending] = useActionState<{ error: string | null }, FormData>(
@@ -11,49 +13,39 @@ export default function LoginPage() {
   );
 
   return (
-    <main style={{ maxWidth: 360, margin: "80px auto", padding: "0 20px" }}>
-      <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>Call Usta Back Office</h1>
-      <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 24 }}>
-        Fleet sign-in. Not for drivers or mechanics — use the Call Usta app. New fleet?{" "}
-        <Link href="/signup" style={{ color: "#d6531c" }}>Create an account</Link>.
+    <AuthShell>
+      <AuthTitle title="Tekrar hoş geldiniz">
+        Filo paneline giriş yapın. Şoför ve ustalar Usta Çağır uygulamasını kullanır.
+      </AuthTitle>
+      <p className="mb-6 flex gap-2 rounded-xl border border-signal/30 bg-signal/8 px-3.5 py-2.5 text-xs leading-relaxed">
+        <span className="mt-1 size-2 shrink-0 rounded-full bg-signal" />
+        <span><strong>Demo modu</strong> · manager@demo.callusta / demo1234</span>
       </p>
 
-      <form action={formAction} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <label style={{ fontSize: 12, fontWeight: 600 }}>
-          Email
-          <input
-            name="email"
-            type="email"
-            required
-            style={{ display: "block", width: "100%", marginTop: 4, padding: "8px 10px", border: "1px solid #d1d5db", borderRadius: 8 }}
-          />
+      <form action={formAction} className="flex flex-col gap-4">
+        <label className="text-xs font-semibold">
+          E-posta
+          <input name="email" type="email" required autoComplete="email" className="field" />
         </label>
-        <label style={{ fontSize: 12, fontWeight: 600 }}>
-          Password
-          <input
-            name="password"
-            type="password"
-            required
-            style={{ display: "block", width: "100%", marginTop: 4, padding: "8px 10px", border: "1px solid #d1d5db", borderRadius: 8 }}
-          />
+        <label className="text-xs font-semibold">
+          Şifre
+          <PasswordField autoComplete="current-password" />
         </label>
 
-        {state.error && (
-          <p style={{ color: "#b91c1c", fontSize: 13 }}>{state.error}</p>
-        )}
-
-        <Link href="/forgot-password" style={{ fontSize: 12, color: "#6b7280", alignSelf: "flex-end" }}>
-          Forgot password?
+        <Link href="/forgot-password" className="-mt-2 self-end text-xs font-medium text-muted hover:text-ink">
+          Şifremi unuttum
         </Link>
 
-        <button
-          type="submit"
-          disabled={pending}
-          style={{ marginTop: 8, padding: "10px 14px", borderRadius: 8, border: "none", background: "#d6531c", color: "#fff", fontWeight: 600, cursor: "pointer", opacity: pending ? 0.6 : 1 }}
-        >
-          {pending ? "Signing in…" : "Sign in"}
+        {state.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{state.error}</p>}
+
+        <button type="submit" disabled={pending} className="btn-primary py-3 text-base">
+          {pending ? "Giriş yapılıyor…" : "Giriş yap"}
         </button>
       </form>
-    </main>
+      <p className="mt-8 text-center text-sm text-muted">
+        Yeni filo musunuz?{" "}
+        <Link href="/signup" className="font-semibold text-accent-dark hover:underline">Filo hesabı oluşturun</Link>
+      </p>
+    </AuthShell>
   );
 }

@@ -1,9 +1,10 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, Platform, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar } from '../components/ui';
 import { Send } from '../components/Icon';
+import { Rise, usePressScale } from '../components/Motion';
 import { colors } from '../theme';
 import { jobsRepository } from '../data/jobsRepository';
 import { ChatMessage } from '../data/fixtures';
@@ -14,10 +15,11 @@ const POLL_MS = 2000;
 
 export default function ChatScreen({ navigation }: Props) {
   const { t, isRTL } = useI18n();
-  const [mechanicName, setMechanicName] = useState('Chat');
+  const [mechanicName, setMechanicName] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const sendPress = usePressScale(0.88);
 
   useEffect(() => {
     jobsRepository.getMatchedMechanic().then((m) => m && setMechanicName(m.name));
@@ -49,7 +51,7 @@ export default function ChatScreen({ navigation }: Props) {
 
   return (
     <Screen navigation={navigation}>
-      <TopBar title={mechanicName} onBack={() => navigation.goBack()} />
+      <TopBar title={mechanicName || t('quote.chatBtn')} onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           ref={scrollRef}
@@ -57,9 +59,17 @@ export default function ChatScreen({ navigation }: Props) {
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
         >
           {messages.map((m, i) => (
-            <View key={i} style={[styles.bubble, m.from === 'me' ? styles.bubbleMe : styles.bubbleThem]}>
+            // Only messages that arrive after the first load animate in one by one;
+            // the stagger is capped so a long history doesn't trickle in.
+            <Rise
+              key={i}
+              i={Math.min(i, 6)}
+              x={(m.from === 'me') !== isRTL ? 16 : -16}
+              y={8}
+              style={[styles.bubble, m.from === 'me' ? styles.bubbleMe : styles.bubbleThem]}
+            >
               <Text style={m.from === 'me' ? styles.bubbleTextMe : styles.bubbleTextThem}>{m.text}</Text>
-            </View>
+            </Rise>
           ))}
         </ScrollView>
         <View style={[styles.inputBar, isRTL && styles.rowReverse]}>
@@ -72,9 +82,11 @@ export default function ChatScreen({ navigation }: Props) {
             onSubmitEditing={send}
             returnKeyType="send"
           />
-          <Pressable style={[styles.iconBtn, styles.sendBtn]} onPress={send}>
-            <Send size={16} color="#fff" />
-          </Pressable>
+          <Animated.View style={sendPress.style}>
+            <Pressable style={[styles.iconBtn, styles.sendBtn]} onPress={send} onPressIn={sendPress.onPressIn} onPressOut={sendPress.onPressOut}>
+              <Send size={16} color="#fff" />
+            </Pressable>
+          </Animated.View>
         </View>
       </KeyboardAvoidingView>
     </Screen>

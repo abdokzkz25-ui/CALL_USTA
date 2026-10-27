@@ -5,9 +5,10 @@ import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, PrimaryButton, OutlineButton } from '../components/ui';
 import { Pin, Siren } from '../components/Icon';
 import { CancelSheet } from '../components/CancelSheet';
+import { RadarSweep, Ripple, Rise } from '../components/Motion';
 import { notify } from '../components/Toast';
 import { colors } from '../theme';
-import { driverSearchRadiusMi, driverSearchRadiusExpandedMi } from '../data/fixtures';
+import { driverSearchRadiusKm, driverSearchRadiusExpandedKm } from '../data/fixtures';
 import { jobsRepository } from '../data/jobsRepository';
 import { useI18n } from '../i18n';
 
@@ -28,18 +29,20 @@ export default function EdgeNoMechanicScreen({ navigation }: Props) {
     <Screen navigation={navigation}>
       <TopBar title={t('edgeNoMechanic.title')} onBack={() => navigation.goBack()} />
       <View style={styles.body}>
-        <View style={styles.radar}>
+        <Rise style={styles.radar}>
+          <View style={styles.radarClip}><RadarSweep size={160} /></View>
           <View style={[styles.ring, { width: 160, height: 160 }]} />
           <View style={[styles.ring, { width: 110, height: 110 }]} />
           <View style={[styles.ring, { width: 60, height: 60 }]} />
+          <Ripple size={40} count={2} duration={2200} scaleTo={2.6} borderWidth={2} />
           <Pin size={26} />
-        </View>
-        <Text style={styles.headline}>{t('edgeNoMechanic.headline', { radius: driverSearchRadiusMi })}</Text>
-        <Text style={styles.muted}>{t('edgeNoMechanic.note')}</Text>
+        </Rise>
+        <Rise i={1}><Text style={styles.headline}>{t('edgeNoMechanic.headline', { radius: driverSearchRadiusKm })}</Text></Rise>
+        <Rise i={2}><Text style={styles.muted}>{t('edgeNoMechanic.note')}</Text></Rise>
 
-        <View style={styles.actions}>
+        <Rise i={3} style={styles.actions}>
           <PrimaryButton
-            label={t('edgeNoMechanic.expandSearch', { radius: driverSearchRadiusExpandedMi })}
+            label={t('edgeNoMechanic.expandSearch', { radius: driverSearchRadiusExpandedKm })}
             onPress={() => navigation.navigate('Matching')}
           />
           <OutlineButton onPress={() => {}}>
@@ -47,7 +50,7 @@ export default function EdgeNoMechanicScreen({ navigation }: Props) {
             <Text style={styles.outlineText}>{t('edgeNoMechanic.sosPartner')}</Text>
           </OutlineButton>
           <OutlineButton label={t('edgeNoMechanic.notifyMe')} onPress={() => navigation.navigate('Home')} />
-        </View>
+        </Rise>
 
         <Text style={styles.cancel} onPress={() => setCancelOpen(true)}>{t('edgeNoMechanic.cancelRequest')}</Text>
       </View>
@@ -59,6 +62,7 @@ export default function EdgeNoMechanicScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   body: { flex: 1, paddingHorizontal: 20, paddingBottom: 30, alignItems: 'center', gap: 14 },
   radar: { width: 160, height: 160, alignItems: 'center', justifyContent: 'center', marginVertical: 12 },
+  radarClip: { position: 'absolute', width: 160, height: 160, borderRadius: 80, overflow: 'hidden' },
   ring: { position: 'absolute', borderRadius: 999, borderWidth: 2.5, borderColor: colors.line, borderStyle: 'dashed' },
   headline: { fontWeight: '700', fontSize: 16, color: colors.ink, textAlign: 'center' },
   muted: { color: colors.muted, fontSize: 13, textAlign: 'center' },

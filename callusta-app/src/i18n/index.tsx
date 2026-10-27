@@ -1,29 +1,30 @@
 import { createContext, useCallback, useContext, useMemo, useState, PropsWithChildren } from 'react';
 import en from './en';
-import es from './es';
-import pa from './pa';
+import tr from './tr';
 import ar from './ar';
 import ru from './ru';
-import uk from './uk';
+import fa from './fa';
 
-export type LanguageCode = 'en' | 'es' | 'pa' | 'ar' | 'ru' | 'uk';
+// Türkiye launch: Turkish (default) + English, plus Arabic, Russian and
+// Farsi for foreign drivers on Turkish routes. ar/fa are RTL. The removed
+// es/pa/uk files live in git history if a market ever needs them.
+export type LanguageCode = 'tr' | 'en' | 'ar' | 'ru' | 'fa';
 
-export type LanguageMeta = { code: LanguageCode; nativeName: string; rtl?: boolean };
+export type LanguageMeta = { code: LanguageCode; nativeName: string; locale: string; rtl?: boolean };
 
 // Order here is the order shown in the language picker.
 export const languages: LanguageMeta[] = [
-  { code: 'en', nativeName: 'English' },
-  { code: 'es', nativeName: 'Español' },
-  { code: 'pa', nativeName: 'ਪੰਜਾਬੀ' },
-  { code: 'ar', nativeName: 'العربية', rtl: true },
-  { code: 'ru', nativeName: 'Русский' },
-  { code: 'uk', nativeName: 'Українська' },
+  { code: 'tr', nativeName: 'Türkçe', locale: 'tr-TR' },
+  { code: 'en', nativeName: 'English', locale: 'en-GB' },
+  { code: 'ar', nativeName: 'العربية', locale: 'ar', rtl: true },
+  { code: 'ru', nativeName: 'Русский', locale: 'ru-RU' },
+  { code: 'fa', nativeName: 'فارسی', locale: 'fa-IR', rtl: true },
 ];
 
-// Every non-English file is typed against `en`'s exact shape, so a
-// missing translation key is a compile error, not a silent English
-// fallback discovered live during a pitch.
-const dictionaries: Record<LanguageCode, typeof en> = { en, es, pa, ar, ru, uk };
+// Every dictionary is typed against `en`'s exact shape, so a missing translation key
+// is a compile error, not a silent English fallback discovered live
+// during a pitch.
+const dictionaries: Record<LanguageCode, typeof en> = { tr, en, ar, ru, fa };
 
 type Vars = Record<string, string | number>;
 
@@ -50,7 +51,7 @@ type I18nContextValue = {
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: PropsWithChildren<{}>) {
-  const [lang, setLang] = useState<LanguageCode>('en');
+  const [lang, setLang] = useState<LanguageCode>('tr');
 
   const t = useCallback(
     (key: string, vars?: Vars) => {
@@ -82,3 +83,6 @@ export function useI18n() {
   if (!ctx) throw new Error('useI18n must be used within an I18nProvider');
   return ctx;
 }
+
+/** BCP-47 locale for dates/numbers in the given language. */
+export const localeFor = (lang: LanguageCode) => languages.find((l) => l.code === lang)!.locale;

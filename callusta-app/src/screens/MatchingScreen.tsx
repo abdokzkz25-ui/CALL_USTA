@@ -4,14 +4,16 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, PrimaryButton, OutlineButton } from '../components/ui';
 import { PulseDot } from '../components/PulseDot';
+import { RadarSweep, Ripple, Rise } from '../components/Motion';
 import { DemoMap } from '../components/DemoMap';
 import { CancelSheet } from '../components/CancelSheet';
 import { notify } from '../components/Toast';
 import { colors, radii } from '../theme';
 import { jobsRepository, MatchedProvider, JobRow, isFleetPendingOverdue, TOW_POOL_TIMEOUT_MS } from '../data/jobsRepository';
-import { driverCoord, driverSearchRadiusMi, driverAccount } from '../data/fixtures';
-import { haversineMiles, estimateEtaMin } from '../lib/geo';
+import { driverCoord, driverSearchRadiusKm, driverAccount } from '../data/fixtures';
+import { haversineKm, estimateEtaMin } from '../lib/geo';
 import { useI18n } from '../i18n';
+import { formatTRY } from '../lib/money';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Matching'>;
 
@@ -53,7 +55,7 @@ export default function MatchingScreen({ navigation }: Props) {
         setJob(j);
         if (j.cancelled_by === 'fleet_manager') {
           setFleetDeclineReason(
-            j.fleet_decision_reason || j.cancel_reason || t('fleetApproval.declinedGeneric', { fleet: driverAccount.fleetName || 'your fleet' })
+            j.fleet_decision_reason || j.cancel_reason || t('fleetApproval.declinedGeneric', { fleet: driverAccount.fleetName || t('common.yourFleetLower') })
           );
         }
         return;
@@ -159,30 +161,38 @@ export default function MatchingScreen({ navigation }: Props) {
     <Screen navigation={navigation}>
       <TopBar title={t('matching.title')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={[styles.searchRow, isRTL && styles.rowReverse]}>
+        <Rise style={[styles.searchRow, isRTL && styles.rowReverse]}>
           <PulseDot />
-          <Text style={styles.muted}>{t('matching.searching', { radius: driverSearchRadiusMi })}</Text>
-        </View>
+          <Text style={styles.muted}>{t('matching.searching', { radius: driverSearchRadiusKm })}</Text>
+        </Rise>
 
-        <DemoMap
-          pins={[
-            { id: 'you', coord: driverCoord, label: 'You', kind: 'you' },
-            ...(mechanic?.coord ? [{ id: 'mechanic', coord: mechanic.coord, label: mechanic.name.split(' ')[0], kind: 'mechanic' as const }] : []),
-          ]}
-        />
+        <Rise i={1} style={styles.mapClip}>
+          <DemoMap
+            pins={[
+              { id: 'you', coord: driverCoord, label: t('common.you'), kind: 'you' },
+              ...(mechanic?.coord ? [{ id: 'mechanic', coord: mechanic.coord, label: mechanic.name.split(' ')[0], kind: 'mechanic' as const }] : []),
+            ]}
+          />
+          {!mechanic && (
+            <>
+              <RadarSweep size={420} />
+              <Ripple size={40} color={colors.ink} count={2} duration={2400} scaleTo={5} borderWidth={1.5} />
+            </>
+          )}
+        </Rise>
 
         {mechanic ? (
-          <View style={[styles.mechCard, styles.mechCardTop, isRTL && styles.rowReverse]}>
+          <Rise x={isRTL ? -28 : 28} y={0} style={[styles.mechCard, styles.mechCardTop, isRTL && styles.rowReverse]}>
             <View style={styles.avatar} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.mechName, isRTL && styles.textRight]}>{mechanic.name}</Text>
               <Text style={[styles.muted, isRTL && styles.textRight]}>
                 {mechanic.rating != null ? `★ ${mechanic.rating} · ` : ''}
                 {mechanic.specialty}
-                {mechanic.coord ? ` · ${estimateEtaMin(haversineMiles(driverCoord, mechanic.coord))} min ETA` : ''}
+                {mechanic.coord ? ` · ${t('common.etaMin', { min: estimateEtaMin(haversineKm(driverCoord, mechanic.coord)) })}` : ''}
               </Text>
             </View>
-          </View>
+          </Rise>
         ) : (
           <View style={styles.loadingRow}>
             <ActivityIndicator color={colors.accentDark} />
@@ -191,27 +201,26 @@ export default function MatchingScreen({ navigation }: Props) {
         )}
 
         {showingRange && (
-          <View style={styles.rangeCard}>
-            <Text style={styles.rangeTitle}>Estimated ${job!.price_range_min}–${job!.price_range_max}</Text>
+          <Rise i={1} style={styles.rangeCard}>
+            <Text style={styles.rangeTitle}>{t('matching.estimatedRange', { min: formatTRY(job!.price_range_min!), max: formatTRY(job!.price_range_max!) })}</Text>
             <Text style={styles.muted}>{job!.range_comment}</Text>
             <Text style={styles.mutedSmall}>
-              Not a final price — an itemized exact price is confirmed once your mechanic assesses it on-site, and
-              that one is firm (no back-and-forth).
+              {t('matching.rangeNote')}
             </Text>
             <View style={[styles.actionsRow, isRTL && styles.rowReverse]}>
               <View style={{ flex: 1 }}>
-                <OutlineButton label="Decline" onPress={() => setCancelOpen(true)} />
+                <OutlineButton label={t('matching.declineRange')} onPress={() => setCancelOpen(true)} />
               </View>
               <View style={{ flex: 1 }}>
-                <PrimaryButton label={accepting ? '…' : 'Accept range'} onPress={acceptRange} disabled={accepting} />
+                <PrimaryButton label={accepting ? '…' : t('matching.acceptRange')} onPress={acceptRange} disabled={accepting} />
               </View>
             </View>
-          </View>
+          </Rise>
         )}
 
         {showingFleetPendingRange && (
-          <View style={styles.rangeCard}>
-            <Text style={styles.rangeTitle}>Estimated ${job!.price_range_min}–${job!.price_range_max}</Text>
+          <Rise i={1} style={styles.rangeCard}>
+            <Text style={styles.rangeTitle}>{t('matching.estimatedRange', { min: formatTRY(job!.price_range_min!), max: formatTRY(job!.price_range_max!) })}</Text>
             <Text style={styles.muted}>{job!.range_comment}</Text>
             {!overdue ? (
               <View style={[styles.waitingRow, isRTL && styles.rowReverse]}>
@@ -229,7 +238,7 @@ export default function MatchingScreen({ navigation }: Props) {
                 />
               </>
             )}
-          </View>
+          </Rise>
         )}
 
         {fleetDeclineReason && (
@@ -241,12 +250,11 @@ export default function MatchingScreen({ navigation }: Props) {
 
         {towDeadEnd && (
           <View style={styles.rangeCard}>
-            <Text style={styles.rangeTitle}>No towing available right now</Text>
+            <Text style={styles.rangeTitle}>{t('matching.towDeadEndTitle')}</Text>
             <Text style={styles.muted}>
-              No towing company or towing-capable mechanic accepted this request. You could try requesting a mobile
-              mechanic instead — they may be able to get the truck moving on its own without a tow.
+              {t('matching.towDeadEndBody')}
             </Text>
-            <PrimaryButton label="Cancel this request" onPress={() => setCancelOpen(true)} />
+            <PrimaryButton label={t('matching.cancelThisRequest')} onPress={() => setCancelOpen(true)} />
           </View>
         )}
 
@@ -267,6 +275,7 @@ const styles = StyleSheet.create({
   textRight: { textAlign: 'right' },
   muted: { color: colors.muted, fontSize: 13 },
   mutedSmall: { color: colors.muted, fontSize: 11 },
+  mapClip: { borderRadius: radii.lg, overflow: 'hidden' },
   loadingRow: { flexDirection: 'row', gap: 10, justifyContent: 'center', paddingVertical: 20 },
   mechCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 2, borderColor: colors.panelLine, borderRadius: radii.lg },
   mechCardTop: { borderColor: colors.ink, backgroundColor: colors.panel },

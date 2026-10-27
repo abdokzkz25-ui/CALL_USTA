@@ -1,4 +1,6 @@
-import { activeQuote, matchedMechanic, driverLocation, paymentState, driverAccount, lineItemI18nKey } from '../data/fixtures';
+import { formatTRY } from './money';
+import { LanguageCode, localeFor } from '../i18n';
+import { activeQuote, matchedMechanic, driverPinLabel, paymentState, driverAccount, lineItemI18nKey } from '../data/fixtures';
 
 // Real HTML → real PDF (via expo-print), not a mock. Matches the SAD's
 // V1 "Digital invoices" feature — this is the actual receipt, not a
@@ -10,20 +12,21 @@ import { activeQuote, matchedMechanic, driverLocation, paymentState, driverAccou
 export function buildReceiptHtml(
   t: (key: string, vars?: Record<string, string | number>) => string,
   issueSummary: string,
-  isRTL = false
+  isRTL = false,
+  lang: LanguageCode = 'tr'
 ) {
   const paidViaLabel: Record<string, string> = {
     card: t('payment.securedByStripe'),
     comcheck: t('payment.comcheckLabel'),
-    fleet: t('payment.fleetNoteNamed', { fleet: driverAccount.fleetName || 'fleet' }),
+    fleet: t('payment.fleetNoteNamed', { fleet: driverAccount.fleetName || t('common.yourFleetLower') }),
   };
 
   const rows = activeQuote.lineItems
-    .map((li) => `<tr><td>${t(lineItemI18nKey[li.key] ?? li.key)}</td><td style="text-align:right">$${li.amount.toFixed(2)}</td></tr>`)
+    .map((li) => `<tr><td>${t(lineItemI18nKey[li.key] ?? li.key)}</td><td style="text-align:right">${formatTRY(li.amount)}</td></tr>`)
     .join('');
 
   return `
-  <html dir="${isRTL ? 'rtl' : 'ltr'}">
+  <html lang="${lang}" dir="${isRTL ? 'rtl' : 'ltr'}">
     <head>
       <meta charset="utf-8" />
       <style>
@@ -38,18 +41,18 @@ export function buildReceiptHtml(
       </style>
     </head>
     <body>
-      <h1>Call Usta</h1>
+      <h1>Usta Çağır</h1>
       <div class="tag">${t('home.tag')}</div>
       <div class="meta">
-        ${t('invoice.jobCompleted')} · ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}<br/>
-        ${matchedMechanic.name} · ${driverLocation}<br/>
+        ${t('invoice.jobCompleted')} · ${new Date().toLocaleDateString(localeFor(lang), { year: 'numeric', month: 'long', day: 'numeric' })}<br/>
+        ${matchedMechanic.name} · ${driverPinLabel()}<br/>
         ${issueSummary}
       </div>
       <table>
         ${rows}
-        <tr class="total"><td>${t('invoice.totalPaid')}</td><td style="text-align:right">$${activeQuote.total.toFixed(2)}</td></tr>
+        <tr class="total"><td>${t('invoice.totalPaid')}</td><td style="text-align:right">${formatTRY(activeQuote.total)}</td></tr>
       </table>
-      <div class="footer">${paidViaLabel[paymentState.method] ?? paidViaLabel.card} · ${t('invoice.signedOnCompletion')} · Call Usta Inc.</div>
+      <div class="footer">${paidViaLabel[paymentState.method] ?? paidViaLabel.card} · ${t('invoice.signedOnCompletion')} · Usta Çağır</div>
     </body>
   </html>`;
 }

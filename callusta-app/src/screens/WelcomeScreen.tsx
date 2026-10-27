@@ -1,5 +1,5 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { RootStackParamList } from '../navigation/types';
 import { Screen } from '../components/ui';
 import { Truck, Wrench, TowTruck, Globe } from '../components/Icon';
@@ -15,7 +15,9 @@ export default function WelcomeScreen({ navigation }: Props) {
     <Screen navigation={navigation}>
       <View style={styles.body}>
         <View style={styles.brand}>
-          <Text style={styles.wordmark}>Call Usta</Text>
+          <View style={styles.logoCard}>
+            <Image source={require('../../assets/logo-tr.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="Usta Çağır" />
+          </View>
           <Text style={styles.tag}>{t('welcome.tag')}</Text>
         </View>
 
@@ -76,8 +78,9 @@ export default function WelcomeScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   body: { flex: 1, paddingHorizontal: 24, paddingBottom: 30 },
-  brand: { alignItems: 'center', gap: 4, paddingTop: 44 },
-  wordmark: { fontSize: 28, fontWeight: '700', letterSpacing: 1, color: colors.ink },
+  brand: { alignItems: 'center', gap: 10, paddingTop: 28 },
+  logoCard: { backgroundColor: '#fff', borderRadius: radii.xl, paddingVertical: 14, paddingHorizontal: 22, borderWidth: 2, borderColor: colors.panelLine },
+  logo: { width: 170, height: 155 },
   tag: { fontSize: 15, color: colors.accentDark },
   langRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 },
   langScroll: { gap: 6 },

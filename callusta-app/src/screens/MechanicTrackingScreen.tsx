@@ -9,6 +9,7 @@ import { platformFeeRate } from '../data/fixtures';
 import { mechanicRepository, JobRow } from '../data/jobsRepository';
 import { describeIssue } from '../data/issues';
 import { useI18n } from '../i18n';
+import { formatTRY } from '../lib/money';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MechanicTracking'>;
 
@@ -62,10 +63,10 @@ export default function MechanicTrackingScreen({ navigation }: Props) {
             <Check size={30} color="#fff" />
           </View>
           <Text style={styles.doneTitle}>{t('mechanicTracking.jobCompleted')}</Text>
-          <Text style={styles.muted}>{t('mechanicTracking.invoiceSent', { amount: total ?? 0 })}</Text>
+          <Text style={styles.muted}>{t('mechanicTracking.invoiceSent', { amount: formatTRY(total ?? 0) })}</Text>
           <Card>
             <View style={[styles.line, isRTL && styles.rowReverse]}><Text style={styles.lineText}>{t('mechanicTracking.job')}</Text><Text style={styles.lineText}>{issue.summary}</Text></View>
-            <View style={[styles.line, isRTL && styles.rowReverse]}><Text style={styles.lineText}>{t('mechanicTracking.earned')}</Text><Text style={styles.lineTextBold}>${Math.round((total ?? 0) * (1 - platformFeeRate))}</Text></View>
+            <View style={[styles.line, isRTL && styles.rowReverse]}><Text style={styles.lineText}>{t('mechanicTracking.earned')}</Text><Text style={styles.lineTextBold}>{formatTRY(Math.round((total ?? 0) * (1 - platformFeeRate)))}</Text></View>
             <Text style={styles.muted}>{t('mechanicTracking.feeNote', { pct: Math.round(platformFeeRate * 100) })}</Text>
           </Card>
           <PrimaryButton label={t('mechanicTracking.backToDashboard')} onPress={() => navigation.replace('MechanicDashboard')} />

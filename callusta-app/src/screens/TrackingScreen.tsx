@@ -5,12 +5,13 @@ import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, Card } from '../components/ui';
 import { ChatBubble, Phone } from '../components/Icon';
 import { DemoMap } from '../components/DemoMap';
+import { Bump, Ripple, Rise } from '../components/Motion';
 import { CancelSheet } from '../components/CancelSheet';
 import { notify } from '../components/Toast';
 import { colors } from '../theme';
 import { driverCoord, Coord } from '../data/fixtures';
 import { jobsRepository, JobStatus, getFollowUpJob, switchActiveJobTo } from '../data/jobsRepository';
-import { haversineMiles, estimateEtaMin } from '../lib/geo';
+import { haversineKm, estimateEtaMin } from '../lib/geo';
 import { useI18n } from '../i18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Tracking'>;
@@ -43,7 +44,8 @@ function stepIndexForStatus(status: JobStatus): number {
 export default function TrackingScreen({ navigation }: Props) {
   const { t, tList, isRTL } = useI18n();
   const [stepIndex, setStepIndex] = useState(2);
-  const [mechanicFirstName, setMechanicFirstName] = useState('Your mechanic');
+  const [rawMechanicName, setMechanicFirstName] = useState('');
+  const mechanicFirstName = rawMechanicName || t('tracking.yourMechanic');
   const [mechanicCoord, setMechanicCoord] = useState<Coord | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const notifiedRepairing = useRef(false);
@@ -128,20 +130,22 @@ export default function TrackingScreen({ navigation }: Props) {
         onBack={() => navigation.goBack()}
       />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <DemoMap
-          height={160}
-          pins={[
-            { id: 'you', coord: driverCoord, label: 'You', kind: 'you' },
-            ...(mechanicCoord ? [{ id: 'mechanic', coord: mechanicCoord, label: mechanicFirstName, kind: 'mechanic' as const }] : []),
-          ]}
-        />
+        <Rise>
+          <DemoMap
+            height={160}
+            pins={[
+              { id: 'you', coord: driverCoord, label: t('common.you'), kind: 'you' },
+              ...(mechanicCoord ? [{ id: 'mechanic', coord: mechanicCoord, label: mechanicFirstName, kind: 'mechanic' as const }] : []),
+            ]}
+          />
+        </Rise>
 
-        <Card style={[styles.etaCard, isRTL && styles.rowReverse]}>
+        <Rise i={1}><Card style={[styles.etaCard, isRTL && styles.rowReverse]}>
           <View>
             <Text style={styles.etaValue}>{steps[stepIndex]}</Text>
             <Text style={styles.muted}>
               {mechanicCoord && stepIndex < 4
-                ? `${estimateEtaMin(haversineMiles(driverCoord, mechanicCoord))} min away`
+                ? t('tracking.minAway', { min: estimateEtaMin(haversineKm(driverCoord, mechanicCoord)) })
                 : t('tracking.etaLabel')}
             </Text>
           </View>
@@ -153,21 +157,24 @@ export default function TrackingScreen({ navigation }: Props) {
               <ChatBubble size={18} />
             </Pressable>
           </View>
-        </Card>
-        <Text style={styles.muted}>{t('tracking.privacyNote')}</Text>
+        </Card></Rise>
+        <Rise i={2}><Text style={styles.muted}>{t('tracking.privacyNote')}</Text></Rise>
 
         <View style={styles.stepper}>
           {steps.map((label, i) => {
             const done = i < stepIndex;
             const active = i === stepIndex;
             return (
-              <View key={label} style={styles.step}>
+              <Rise key={label} i={i} delay={300} style={styles.step}>
                 <View style={styles.stepGutter}>
-                  <View style={[styles.stepDot, done && styles.stepDotDone, active && styles.stepDotActive]} />
+                  <Bump trigger={done || active}>
+                    {active && <Ripple key={stepIndex} size={22} count={2} duration={1800} scaleTo={2} borderWidth={2} />}
+                    <View style={[styles.stepDot, done && styles.stepDotDone, active && styles.stepDotActive]} />
+                  </Bump>
                   {i < steps.length - 1 && <View style={[styles.stepLine, done && styles.stepLineDone]} />}
                 </View>
                 <Text style={[styles.stepText, !done && !active && styles.stepTextMuted]}>{label}</Text>
-              </View>
+              </Rise>
             );
           })}
         </View>

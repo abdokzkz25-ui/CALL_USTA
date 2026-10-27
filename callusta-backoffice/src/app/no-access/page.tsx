@@ -1,12 +1,17 @@
+import { AuthShell, AuthTitle } from "@/components/ui";
+import { signOut } from "@/lib/auth/sign-out";
+
 export default function NoAccessPage() {
   return (
-    <main style={{ maxWidth: 420, margin: "80px auto", padding: "0 20px", textAlign: "center" }}>
-      <h1 style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>This account isn&apos;t set up for the back office</h1>
-      <p style={{ color: "#6b7280", fontSize: 14 }}>
-        Driver and mechanic accounts live in the Call Usta app, not here. Support and admin
-        accounts don&apos;t have a home here yet either — that portal is being rebuilt as its
-        own app. If you&apos;re a fleet manager and think this is wrong, contact an admin.
-      </p>
-    </main>
+    <AuthShell>
+      <AuthTitle title="Bu hesap filo paneli için değil">
+        Şoför ve usta hesapları burada değil, Usta Çağır uygulamasında kullanılır. Destek ve yönetici
+        hesapları için de burada henüz bir sayfa yok — o portal ayrı bir uygulama olarak yeniden
+        hazırlanıyor. Filo yöneticisiyseniz ve bir hata olduğunu düşünüyorsanız yöneticiyle iletişime geçin.
+      </AuthTitle>
+      <form action={signOut}>
+        <button type="submit" className="btn-ghost w-full py-3">Çıkış yap</button>
+      </form>
+    </AuthShell>
   );
 }

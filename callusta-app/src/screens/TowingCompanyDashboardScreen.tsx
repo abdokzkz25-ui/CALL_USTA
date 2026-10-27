@@ -7,7 +7,8 @@ import { Gear, Bolt } from '../components/Icon';
 import { colors } from '../theme';
 import { towingCompanyRepository, setPreviewJobId, OpenPoolJob } from '../data/jobsRepository';
 import { describeIssue } from '../data/issues';
-import { supabase } from '../lib/supabase';
+import { getProfile } from '../lib/demoAuth';
+import { db } from '../data/demoDb';
 import { useI18n } from '../i18n';
 
 // §7's new role (docs/callusta-complete-job-workflow.md) — deliberately
@@ -25,12 +26,9 @@ export default function TowingCompanyDashboardScreen({ navigation }: Props) {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) return;
-      const [{ data: profile }, { data: towProfile }] = await Promise.all([
-        supabase.from('profiles').select('full_name').eq('id', data.user.id).maybeSingle(),
-        supabase.from('towing_company_profiles').select('availability').eq('id', data.user.id).maybeSingle(),
-      ]);
+      const profile = getProfile();
+      if (!profile) return;
+      const towProfile = db.towing_company_profiles.find((t) => t.id === profile.id);
       setName(profile?.full_name || t('towingDashboard.defaultName'));
       setAvailable(towProfile?.availability ?? false);
     })();

@@ -1,26 +1,69 @@
 @import "tailwindcss";
 
+/* Brand tokens — same values as the mobile app's theme. Light only: the
+   back office is a daytime office tool, and a half-done dark mode looked
+   worse than none. Use as bg-paper, text-ink, border-line, bg-accent, … */
+@theme {
+  --color-ink: #201d18;
+  --color-paper: #faf8f3;
+  --color-line: #c9c2b3;
+  --color-muted: #7a7468;
+  --color-accent: #d6531c;
+  --color-accent-dark: #a83f15;
+  --color-panel: #f1ede2;
+  --color-panel-line: #ddd6c6;
+  /* Usta Çağır brand green — "help is here / approved / on the way".
+     signal for fills and icons, signal-dark for text on light grounds. */
+  --color-signal: #1f9d63;
+  --color-signal-dark: #157347;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* Logo: a highlight runs round the green ring ("live signal"); the mark
+   lifts and the wrench swings a little on hover. */
+.uc-sweep { animation: uc-sweep 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes uc-sweep { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.uc-mark { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 50% 95%; }
+.uc-logo:hover .uc-mark { transform: translateY(-3px) rotate(-6deg) scale(1.06); }
+@media (prefers-reduced-motion: reduce) {
+  .uc-sweep { animation: none; stroke-opacity: 0; }
+  .uc-mark { transition: none; }
+}
+
+/* Auth pages: form rises in, photo drifts, approval card floats. */
+.auth-in { animation: auth-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes auth-in { from { opacity: 0; transform: translateY(18px); } }
+.auth-photo { animation: auth-photo 30s ease-in-out infinite alternate; }
+@keyframes auth-photo { from { transform: scale(1.04); } to { transform: scale(1.14) translate(-2%, -1%); } }
+.auth-card { animation: auth-card 0.9s 0.35s cubic-bezier(0.22, 1, 0.36, 1) both, auth-float 6s 1.3s ease-in-out infinite; }
+@keyframes auth-card { from { opacity: 0; transform: translateY(24px) scale(0.95); } }
+@keyframes auth-float { 50% { transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .auth-in, .auth-photo, .auth-card { animation: none; }
+}
+
+/* Shared form controls (login, signup, create-fleet). */
+@layer components {
+  .field {
+    @apply mt-1.5 block w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink transition outline-none hover:border-muted focus:border-accent focus:ring-4 focus:ring-accent/15;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-dark disabled:opacity-60;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-panel;
+  }
+  .card {
+    @apply rounded-xl border border-panel-line bg-white;
+  }
 }

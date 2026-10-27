@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { NavigationProp } from '@react-navigation/native';
 import { RootStackParamList, demoMenuScreens } from '../navigation/types';
 import { colors, radii } from '../theme';
+import { runScenario, scenarios } from '../data/demoScenarios';
 
 // On-device jump menu for the presenter — lets the pitch skip straight
 // to a screen (especially the edge cases, which don't occur naturally
@@ -18,8 +19,23 @@ export function DemoMenu({ navigation }: { navigation: NavigationProp<RootStackP
       <Modal visible={open} animationType="fade" transparent onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <View style={styles.sheet}>
-            <Text style={styles.title}>Jump to screen</Text>
             <ScrollView>
+              <Text style={styles.title}>Scenarios · sample data</Text>
+              {scenarios.map((s) => (
+                <Pressable
+                  key={s.label}
+                  style={styles.row}
+                  onPress={() => {
+                    setOpen(false);
+                    const { route, params } = runScenario(s);
+                    // Same loose typing as the screen list below.
+                    (navigation as unknown as { navigate: (route: string, params?: object) => void }).navigate(route, params);
+                  }}
+                >
+                  <Text style={styles.rowText}>{s.label}</Text>
+                </Pressable>
+              ))}
+              <Text style={[styles.title, { marginTop: 20 }]}>Jump to screen</Text>
               {demoMenuScreens.map((s) => (
                 <Pressable
                   key={s.label}

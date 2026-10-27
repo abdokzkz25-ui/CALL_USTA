@@ -5,6 +5,7 @@ import { Screen, TopBar, Card, PrimaryButton, OutlineButton } from '../component
 import { colors } from '../theme';
 import { activeQuote, driverAccount, matchedMechanic, lineItemI18nKey } from '../data/fixtures';
 import { useI18n } from '../i18n';
+import { formatTRY } from '../lib/money';
 
 // Workflow blueprint §4: "Fleet Approves? No → Job Cancelled — Driver
 // Notified." Doesn't happen on the scripted quote (it's approved by
@@ -14,7 +15,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'EdgeFleetDeclined'>;
 
 export default function EdgeFleetDeclinedScreen({ navigation }: Props) {
   const { t, isRTL } = useI18n();
-  const fleetName = driverAccount.fleetName || 'Your fleet';
+  const fleetName = driverAccount.fleetName || t('common.yourFleet');
 
   return (
     <Screen navigation={navigation}>
@@ -30,12 +31,12 @@ export default function EdgeFleetDeclinedScreen({ navigation }: Props) {
           {activeQuote.lineItems.map((li) => (
             <View key={li.key} style={styles.line}>
               <Text style={styles.lineText}>{t(lineItemI18nKey[li.key] ?? li.key)}</Text>
-              <Text style={styles.lineText}>${li.amount}</Text>
+              <Text style={styles.lineText}>{formatTRY(li.amount)}</Text>
             </View>
           ))}
           <View style={styles.total}>
             <Text style={styles.totalText}>{t('edgeFleetDeclined.declinedTotal')}</Text>
-            <Text style={styles.totalText}>${activeQuote.total}</Text>
+            <Text style={styles.totalText}>{formatTRY(activeQuote.total)}</Text>
           </View>
         </Card>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { getEscalatedJobIds } from "./actions";
 
 // §23 (docs/callusta-complete-job-workflow.md) — the driver's "notify again"
 // button (jobs.fleet_escalated_at) is meant to be louder than the
@@ -14,9 +14,7 @@ import { createClient } from "@/lib/supabase/client";
 // buildable-today version of that: a beep + a visible banner, live,
 // for whoever currently has the dashboard open.
 //
-// A plain WHERE-filtered poll, not Realtime (same reasoning as every
-// other poll in this project — no confirmed supabase_realtime publication
-// on `jobs`, polling needs zero new infra).
+// A plain poll of a server action, same as every other poll in this project.
 
 const POLL_MS = 8000;
 
@@ -55,27 +53,20 @@ function beep() {
   }
 }
 
-export default function EscalationAlert({ fleetId }: { fleetId: string }) {
+export default function EscalationAlert() {
   const [escalatedCount, setEscalatedCount] = useState(0);
   const seenRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    const supabase = createClient();
     let stopped = false;
 
     const poll = async () => {
-      const { data } = await supabase
-        .from("jobs")
-        .select("id")
-        .eq("fleet_id", fleetId)
-        .not("fleet_escalated_at", "is", null)
-        .in("status", ["range_pending_fleet_approval", "fleet_approval_pending", "tow_pending_fleet_approval"]);
+      const ids = await getEscalatedJobIds();
       if (stopped) return;
-      const rows = data ?? [];
-      const newlySeen = rows.filter((r) => !seenRef.current.has(r.id));
+      const newlySeen = ids.filter((id) => !seenRef.current.has(id));
       if (newlySeen.length > 0) beep();
-      seenRef.current = new Set(rows.map((r) => r.id));
-      setEscalatedCount(rows.length);
+      seenRef.current = new Set(ids);
+      setEscalatedCount(ids.length);
     };
 
     poll();
@@ -84,25 +75,15 @@ export default function EscalationAlert({ fleetId }: { fleetId: string }) {
       stopped = true;
       clearInterval(id);
     };
-  }, [fleetId]);
+  }, []);
 
   if (escalatedCount === 0) return null;
 
   return (
-    <div
-      style={{
-        background: "#fef2f2",
-        border: "1px solid #fecaca",
-        color: "#b91c1c",
-        borderRadius: 8,
-        padding: "10px 14px",
-        fontSize: 14,
-        fontWeight: 600,
-      }}
-    >
+    <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
       {escalatedCount === 1
-        ? "1 request has been waiting a while — a driver asked for another look."
-        : `${escalatedCount} requests have been waiting a while — drivers asked for another look.`}
+        ? "1 talep uzun süredir bekliyor — şoför tekrar hatırlattı."
+        : `${escalatedCount} talep uzun süredir bekliyor — şoförler tekrar hatırlattı.`}
     </div>
   );
 }

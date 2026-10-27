@@ -3,15 +3,8 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { signUp } from "./actions";
-
-const inputStyle = {
-  display: "block",
-  width: "100%",
-  marginTop: 4,
-  padding: "8px 10px",
-  border: "1px solid #d1d5db",
-  borderRadius: 8,
-} as const;
+import { AuthShell, AuthTitle } from "@/components/ui";
+import { PasswordField } from "@/components/PasswordField";
 
 export default function SignupPage() {
   const [state, formAction, pending] = useActionState<{ error: string | null; success: boolean }, FormData>(
@@ -21,45 +14,46 @@ export default function SignupPage() {
 
   if (state.success) {
     return (
-      <main style={{ maxWidth: 360, margin: "80px auto", padding: "0 20px" }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>Check your email</h1>
-        <p style={{ color: "#6b7280", fontSize: 13 }}>
-          We sent you a confirmation link. Once you confirm, come back and{" "}
-          <Link href="/login" style={{ color: "#d6531c" }}>sign in</Link> — you&apos;ll land
-          straight on the &quot;create your fleet&quot; page.
-        </p>
-      </main>
+      <AuthShell>
+        <div className="mb-5 grid size-14 place-items-center rounded-full bg-signal text-2xl font-bold text-white">✓</div>
+        <AuthTitle title="Hesap oluşturuldu">
+          Şimdi giriş yapın; doğrudan &quot;Filonuzu oluşturun&quot; sayfasına yönlendirileceksiniz.
+        </AuthTitle>
+        <Link href="/login" className="btn-primary py-3 text-base">Giriş yap</Link>
+      </AuthShell>
     );
   }
 
   return (
-    <main style={{ maxWidth: 360, margin: "80px auto", padding: "0 20px" }}>
-      <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>Create a fleet account</h1>
-      <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 24 }}>
-        For trucking companies signing their drivers up with Call Usta. Already have an account?{" "}
-        <Link href="/login" style={{ color: "#d6531c" }}>Sign in</Link>.
-      </p>
+    <AuthShell>
+      <AuthTitle title="Filo hesabı oluşturun">
+        Şoförlerini Usta Çağır&apos;a kaydeden nakliye firmaları için. İki dakika sürer.
+      </AuthTitle>
 
-      <form action={formAction} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <label style={{ fontSize: 12, fontWeight: 600 }}>
-          Email
-          <input name="email" type="email" required style={inputStyle} />
+      <form action={formAction} className="flex flex-col gap-4">
+        <label className="text-xs font-semibold">
+          E-posta
+          <input name="email" type="email" required autoComplete="email" className="field" />
         </label>
-        <label style={{ fontSize: 12, fontWeight: 600 }}>
-          Password
-          <input name="password" type="password" required minLength={6} style={inputStyle} />
+        <label className="text-xs font-semibold">
+          Şifre
+          <PasswordField autoComplete="new-password" minLength={6} />
+          <span className="mt-1 block font-normal text-muted">En az 6 karakter</span>
         </label>
 
-        {state.error && <p style={{ color: "#b91c1c", fontSize: 13 }}>{state.error}</p>}
+        {state.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{state.error}</p>}
 
-        <button
-          type="submit"
-          disabled={pending}
-          style={{ marginTop: 8, padding: "10px 14px", borderRadius: 8, border: "none", background: "#d6531c", color: "#fff", fontWeight: 600, cursor: "pointer", opacity: pending ? 0.6 : 1 }}
-        >
-          {pending ? "Creating account…" : "Continue"}
+        <button type="submit" disabled={pending} className="btn-primary mt-2 py-3 text-base">
+          {pending ? "Hesap oluşturuluyor…" : "Devam et"}
         </button>
+        <p className="text-xs leading-relaxed text-muted">
+          Devam ederek <Link href="/kvkk" className="underline hover:text-ink">KVKK Aydınlatma Metni</Link>&apos;ni okuduğunuzu kabul edersiniz.
+        </p>
       </form>
-    </main>
+      <p className="mt-8 text-center text-sm text-muted">
+        Zaten hesabınız var mı?{" "}
+        <Link href="/login" className="font-semibold text-accent-dark hover:underline">Giriş yapın</Link>
+      </p>
+    </AuthShell>
   );
 }

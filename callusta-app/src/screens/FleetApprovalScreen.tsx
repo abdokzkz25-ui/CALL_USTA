@@ -5,11 +5,13 @@ import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, Card, PrimaryButton } from '../components/ui';
 import { Check } from '../components/Icon';
 import { PulseDot } from '../components/PulseDot';
+import { PopIn, Rise } from '../components/Motion';
 import { colors, radii } from '../theme';
 import { jobsRepository, QuoteView, JobRow, isFleetPendingOverdue } from '../data/jobsRepository';
 import { driverAccount, lineItemI18nKey } from '../data/fixtures';
 import { notify } from '../components/Toast';
 import { useI18n } from '../i18n';
+import { formatTRY } from '../lib/money';
 
 // docs/callusta-complete-job-workflow.md §9/§13 — a fleet-sponsored job's
 // firm price now ALWAYS routes to a real fleet manager decision in
@@ -31,7 +33,7 @@ export default function FleetApprovalScreen({ navigation }: Props) {
   const [job, setJob] = useState<JobRow | null>(null);
   const [escalating, setEscalating] = useState(false);
   const [justEscalated, setJustEscalated] = useState(false);
-  const fleetNameLabel = driverAccount.fleetName || 'your fleet';
+  const fleetNameLabel = driverAccount.fleetName || t('common.yourFleetLower');
   const notifiedRef = useRef(false);
 
   useEffect(() => {
@@ -77,21 +79,21 @@ export default function FleetApprovalScreen({ navigation }: Props) {
     <Screen navigation={navigation}>
       <TopBar title={t('fleetApproval.title')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Card>
+        <Rise><Card>
           <View style={[styles.row, isRTL && styles.rowReverse]}>
             <Text style={styles.lineBold}>{quote?.mechanicName ?? ''}</Text>
           </View>
           {(quote?.lineItems ?? []).map((li) => (
             <View key={li.key} style={styles.line}>
               <Text style={styles.lineText}>{t(lineItemI18nKey[li.key] ?? li.key)}</Text>
-              <Text style={styles.lineText}>${li.amount}</Text>
+              <Text style={styles.lineText}>{formatTRY(li.amount)}</Text>
             </View>
           ))}
           <View style={styles.total}>
             <Text style={styles.totalText}>{t('payment.total')}</Text>
-            <Text style={styles.totalText}>${quote?.total ?? 0}</Text>
+            <Text style={styles.totalText}>{formatTRY(quote?.total ?? 0)}</Text>
           </View>
-        </Card>
+        </Card></Rise>
 
         <Text style={styles.muted}>{t('fleetApproval.overLimitNote', { fleet: fleetNameLabel })}</Text>
 
@@ -116,9 +118,9 @@ export default function FleetApprovalScreen({ navigation }: Props) {
           </View>
         ) : (
           <View style={[styles.approvedRow, isRTL && styles.rowReverse]}>
-            <View style={styles.approvedIcon}>
+            <PopIn style={styles.approvedIcon}>
               <Check size={18} color="#fff" strokeWidth={3} />
-            </View>
+            </PopIn>
             <Text style={styles.approvedText}>{t('fleetApproval.approved', { fleet: fleetNameLabel })}</Text>
           </View>
         )}

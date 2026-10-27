@@ -8,8 +8,9 @@ import { colors, radii } from '../theme';
 import { platformFeeRate } from '../data/fixtures';
 import { describeIssue } from '../data/issues';
 import { towingCompanyRepository, getPreviewJobId, JobRow } from '../data/jobsRepository';
-import { haversineMiles, estimateEtaMin } from '../lib/geo';
+import { haversineKm, estimateEtaMin } from '../lib/geo';
 import { useI18n } from '../i18n';
+import { formatTRY } from '../lib/money';
 
 // §7.2/§7.3 (docs/callusta-complete-job-workflow.md) — a tow job is claim +
 // firm price in one step (no range, no on-site assessment), then a wait
@@ -26,7 +27,7 @@ export default function TowingJobScreen({ navigation }: Props) {
   const { t, isRTL } = useI18n();
   const [job, setJob] = useState<JobRow | null>(null);
   const [stage, setStage] = useState<Stage>('loading');
-  const [price, setPrice] = useState('95');
+  const [price, setPrice] = useState('3500');
   const [claiming, setClaiming] = useState(false);
   const [total, setTotal] = useState<number | null>(null);
   const [declineReason, setDeclineReason] = useState<string | null>(null);
@@ -118,7 +119,7 @@ export default function TowingJobScreen({ navigation }: Props) {
           <Card>
             <View style={[styles.line, isRTL && styles.rowReverse]}>
               <Text style={styles.lineText}>{t('towingJob.earned')}</Text>
-              <Text style={styles.lineTextBold}>${Math.round((total ?? 0) * (1 - platformFeeRate))}</Text>
+              <Text style={styles.lineTextBold}>{formatTRY(Math.round((total ?? 0) * (1 - platformFeeRate)))}</Text>
             </View>
             <Text style={styles.muted}>{t('towingJob.feeNote', { pct: Math.round(platformFeeRate * 100) })}</Text>
           </Card>
@@ -160,20 +161,20 @@ export default function TowingJobScreen({ navigation }: Props) {
 
         {(stage === 'request' || stage === 'quote_form') && job && (
           <Card>
-            <Text style={styles.formTitle}>Route</Text>
-            <Text style={styles.muted}>Pickup: {job.lat != null ? `${job.lat.toFixed(3)}, ${job.lng!.toFixed(3)}` : 'Unknown'}</Text>
-            <Text style={styles.muted}>Drop-off: {job.dropoff_address || 'Not specified yet'}</Text>
+            <Text style={styles.formTitle}>{t('common.route')}</Text>
+            <Text style={styles.muted}>{t('common.pickup', { location: job.lat != null ? `${job.lat.toFixed(3)}, ${job.lng!.toFixed(3)}` : t('common.unknown') })}</Text>
+            <Text style={styles.muted}>{t('common.dropoff', { address: job.dropoff_address || t('common.notSpecified') })}</Text>
             {job.lat != null && job.lng != null && job.dropoff_lat != null && job.dropoff_lng != null ? (
               (() => {
-                const miles = haversineMiles({ latitude: job.lat, longitude: job.lng }, { latitude: job.dropoff_lat, longitude: job.dropoff_lng });
+                const km = haversineKm({ latitude: job.lat, longitude: job.lng }, { latitude: job.dropoff_lat, longitude: job.dropoff_lng });
                 return (
                   <Text style={styles.mutedSmallBold}>
-                    ~{Math.round(miles)} mi · ~{estimateEtaMin(miles)} min drive
+                    {t('common.routeEstimate', { km: Math.round(km), min: estimateEtaMin(km) })}
                   </Text>
                 );
               })()
             ) : (
-              <Text style={styles.mutedSmallBold}>No distance estimate available — address only.</Text>
+              <Text style={styles.mutedSmallBold}>{t('common.noDistance')}</Text>
             )}
           </Card>
         )}
@@ -183,13 +184,13 @@ export default function TowingJobScreen({ navigation }: Props) {
             <Text style={styles.formTitle}>{t('towingJob.priceFormTitle')}</Text>
             <Text style={styles.muted}>{t('towingJob.priceFormNote')}</Text>
             <View style={styles.field}>
-              <Text style={styles.fieldPrefix}>$</Text>
+              <Text style={styles.fieldPrefix}>₺</Text>
               <TextInput
                 style={styles.fieldInput}
                 value={price}
                 onChangeText={setPrice}
                 keyboardType="number-pad"
-                placeholder="95"
+                placeholder="3500"
                 placeholderTextColor={colors.line}
               />
             </View>
@@ -200,7 +201,7 @@ export default function TowingJobScreen({ navigation }: Props) {
         {stage === 'awaiting_approval' && (
           <View style={styles.stageCard}>
             <Text style={styles.formTitle}>{t('towingJob.awaitingTitle')}</Text>
-            <Text style={styles.muted}>{t('towingJob.awaitingNote', { amount: total ?? 0 })}</Text>
+            <Text style={styles.muted}>{t('towingJob.awaitingNote', { amount: formatTRY(total ?? 0) })}</Text>
           </View>
         )}
 

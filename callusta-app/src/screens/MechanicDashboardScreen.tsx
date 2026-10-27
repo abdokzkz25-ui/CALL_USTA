@@ -8,11 +8,13 @@ import { colors } from '../theme';
 import { mechanicEarnings, platformFeeRate } from '../data/fixtures';
 import { mechanicRepository, setPreviewJobId, OpenPoolJob } from '../data/jobsRepository';
 import { describeIssue } from '../data/issues';
-import { supabase } from '../lib/supabase';
+import { getProfile } from '../lib/demoAuth';
+import { db } from '../data/demoDb';
 import { getCurrentCoord } from '../lib/location';
-import { haversineMiles } from '../lib/geo';
+import { haversineKm } from '../lib/geo';
 import { Coord } from '../data/fixtures';
 import { useI18n } from '../i18n';
+import { formatTRY } from '../lib/money';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MechanicDashboard'>;
 const POOL_POLL_MS = 4000;
@@ -23,7 +25,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
   const [available, setAvailable] = useState(false);
   const [name, setName] = useState('');
   const [rating, setRating] = useState<number | null>(null);
-  const [radiusMi, setRadiusMi] = useState<number | null>(null);
+  const [radiusKm, setRadiusKm] = useState<number | null>(null);
   const [mobileCapable, setMobileCapable] = useState(true);
   const [openPool, setOpenPool] = useState<OpenPoolJob[]>([]);
   const [myCoord, setMyCoord] = useState<Coord | null>(null);
@@ -35,28 +37,21 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) return;
-      const [{ data: profile }, { data: mechProfile }] = await Promise.all([
-        supabase.from('profiles').select('full_name').eq('id', data.user.id).maybeSingle(),
-        supabase
-          .from('mechanic_profiles')
-          .select('rating_avg, service_radius_mi, mobile_capable, availability')
-          .eq('id', data.user.id)
-          .maybeSingle(),
-      ]);
-      setName(profile?.full_name || 'Mechanic');
+      const profile = getProfile();
+      if (!profile) return;
+      const mechProfile = db.mechanic_profiles.find((m) => m.id === profile.id);
+      setName(profile?.full_name || t('welcome.mechanicTitle'));
       setRating(mechProfile?.rating_avg ?? null);
-      setRadiusMi(mechProfile?.service_radius_mi ?? null);
+      setRadiusKm(mechProfile?.service_radius_km ?? null);
       setMobileCapable(mechProfile?.mobile_capable ?? true);
       setAvailable(mechProfile?.availability ?? false);
     })();
   }, []);
 
   const refreshPool = useCallback(async () => {
-    const nearFrom = myCoord && radiusMi != null ? { coord: myCoord, radiusMi } : undefined;
+    const nearFrom = myCoord && radiusKm != null ? { coord: myCoord, radiusKm } : undefined;
     setOpenPool(await mechanicRepository.listOpenPool(nearFrom));
-  }, [myCoord, radiusMi]);
+  }, [myCoord, radiusKm]);
 
   // Location ping — slower cadence than the pool poll (a GPS fix is far
   // more expensive than a small DB query), only while available. Degrades
@@ -92,7 +87,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
     }
     let stopped = false;
     const poll = async () => {
-      const nearFrom = myCoord && radiusMi != null ? { coord: myCoord, radiusMi } : undefined;
+      const nearFrom = myCoord && radiusKm != null ? { coord: myCoord, radiusKm } : undefined;
       const pool = await mechanicRepository.listOpenPool(nearFrom);
       if (!stopped) setOpenPool(pool);
     };
@@ -103,7 +98,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
       clearInterval(id);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [available, myCoord, radiusMi]);
+  }, [available, myCoord, radiusKm]);
 
   const toggleAvailable = async (value: boolean) => {
     setAvailable(value);
@@ -126,10 +121,10 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
               <Star size={14} filled color={colors.accentDark} />
               <Text style={styles.muted}>{rating != null ? rating.toFixed(1) : '—'}</Text>
             </View>
-            {radiusMi != null && (
+            {radiusKm != null && (
               <Text style={styles.muted}>
                 {t('mechanicDashboard.radiusNote', {
-                  radius: radiusMi,
+                  radius: radiusKm,
                   mobile: mobileCapable ? t('mechanicDashboard.mobileYes') : t('mechanicDashboard.mobileNo'),
                 })}
               </Text>
@@ -155,11 +150,11 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
 
         <View style={[styles.statsRow, isRTL && styles.rowReverse]}>
           <Card style={styles.statCard}>
-            <Text style={styles.statValue}>${netTotal}</Text>
+            <Text style={styles.statValue}>{formatTRY(netTotal)}</Text>
             <Text style={styles.muted}>{t('mechanicDashboard.totalEarned')}</Text>
           </Card>
           <Card style={styles.statCard}>
-            <Text style={styles.statValue}>${netThisWeek}</Text>
+            <Text style={styles.statValue}>{formatTRY(netThisWeek)}</Text>
             <Text style={styles.muted}>{t('mechanicDashboard.thisWeek')}</Text>
           </Card>
           <Card style={styles.statCard}>
@@ -168,22 +163,22 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
           </Card>
         </View>
 
-        <Text style={styles.sectionTitle}>Open requests</Text>
+        <Text style={styles.sectionTitle}>{t('mechanicDashboard.openRequests')}</Text>
         {!available ? (
           <Card>
-            <Text style={styles.muted}>Go available to see nearby job requests.</Text>
+            <Text style={styles.muted}>{t('mechanicDashboard.goAvailableNote')}</Text>
           </Card>
         ) : openPool.length === 0 ? (
           <Card>
-            <Text style={styles.muted}>No open requests right now — checking every few seconds.</Text>
+            <Text style={styles.muted}>{t('mechanicDashboard.noneNote')}</Text>
           </Card>
         ) : (
           <Card>
             {openPool.map((job, i) => {
               const issue = describeIssue(t, job.category, job.subcategory, job.description ?? '');
-              const distanceMi =
+              const distanceKm =
                 myCoord && job.lat != null && job.lng != null
-                  ? Math.round(haversineMiles(myCoord, { latitude: job.lat, longitude: job.lng }))
+                  ? Math.round(haversineKm(myCoord, { latitude: job.lat, longitude: job.lng }))
                   : null;
               // ADR-12/§7.3 — a tow_and_repair job already released to the
               // fallback pool is a sight-unseen remote quote (no travel);
@@ -201,11 +196,11 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
                   <Bolt size={18} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.payJob}>{issue.summary}</Text>
-                    {isRemoteEstimate && <Text style={styles.mutedSmall}>Remote quote — no travel, truck gets towed to you</Text>}
-                    {isTowJob && <Text style={styles.mutedSmall}>Includes a tow</Text>}
-                    {job.blocking_traffic && <Text style={styles.mutedSmall}>⚠ Blocking traffic</Text>}
+                    {isRemoteEstimate && <Text style={styles.mutedSmall}>{t('mechanicDashboard.remoteQuoteTag')}</Text>}
+                    {isTowJob && <Text style={styles.mutedSmall}>{t('mechanicDashboard.includesTowTag')}</Text>}
+                    {job.blocking_traffic && <Text style={styles.mutedSmall}>⚠ {t('mechanicDashboard.blockingTraffic')}</Text>}
                   </View>
-                  {distanceMi != null && !isRemoteEstimate && <Text style={styles.mutedSmall}>{distanceMi} mi</Text>}
+                  {distanceKm != null && !isRemoteEstimate && <Text style={styles.mutedSmall}>{distanceKm} km</Text>}
                 </Pressable>
               );
             })}
@@ -221,9 +216,9 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
                 <Text style={styles.muted}>{e.date}</Text>
               </View>
               <View style={{ alignItems: isRTL ? 'flex-start' : 'flex-end' }}>
-                <Text style={styles.payNet}>+${Math.round(e.total * (1 - platformFeeRate))}</Text>
+                <Text style={styles.payNet}>+{formatTRY(Math.round(e.total * (1 - platformFeeRate)))}</Text>
                 <Text style={styles.mutedSmall}>
-                  {t('mechanicDashboard.feeLine', { total: e.total, pct: Math.round(platformFeeRate * 100) })}
+                  {t('mechanicDashboard.feeLine', { total: formatTRY(e.total), pct: Math.round(platformFeeRate * 100) })}
                 </Text>
               </View>
             </View>
@@ -231,7 +226,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
         </Card>
 
         <View style={{ flex: 1 }} />
-        <PrimaryButton label="Refresh open requests" onPress={refreshPool} />
+        <PrimaryButton label={t('mechanicDashboard.refresh')} onPress={refreshPool} />
         <Pressable onPress={() => navigation.navigate('Welcome')}>
           <Text style={styles.logout}>{t('mechanicDashboard.logOut')}</Text>
         </Pressable>

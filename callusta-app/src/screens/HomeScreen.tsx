@@ -1,17 +1,30 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useEffect, useReducer, useRef, useState } from 'react';
+import { Animated, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
+import MapView, { Marker, MapPressEvent, MarkerDragStartEndEvent } from 'react-native-maps';
 import { RootStackParamList } from '../navigation/types';
 import { Screen } from '../components/ui';
+import { Breathe, Bump, Ripple, Rise, usePressScale } from '../components/Motion';
 import { Pin, Siren, Camera, Mic, Check, Gear, Clock } from '../components/Icon';
 import { colors, radii } from '../theme';
-import { driverLocation, currentRequest, RequestMobility, RequestType } from '../data/fixtures';
+import { currentRequest, RequestMobility, RequestType, Coord, driverCoord, driverPin, driverPinLabel, setDriverPin } from '../data/fixtures';
+import { getFix, reverseGeocodeLabel } from '../lib/location';
 import { issueCategoryIds, subissueIdsByCategory, IssueCategoryId } from '../data/issues';
 import { jobsRepository } from '../data/jobsRepository';
+import { notify } from '../components/Toast';
 import { useI18n } from '../i18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
+
+// Above this the fix could be on the wrong carriageway or the service road.
+const LOW_ACCURACY_M = 100;
+const STALE_MS = 5 * 60 * 1000;
+const hhmm = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 function AttachButton({
   label, uri, isVideo, onPick,
@@ -62,6 +75,70 @@ export default function HomeScreen({ navigation }: Props) {
   const [videoMimeType, setVideoMimeType] = useState<string | undefined>(undefined);
   const [blockingTraffic, setBlockingTraffic] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const sosPress = usePressScale(0.94);
+  // driverPin lives in fixtures (read by Matching/Tracking/requestHelp);
+  // this just re-renders when it changes, and every 30 s for staleness.
+  const [, rerender] = useReducer((x: number) => x + 1, 0);
+  const [locating, setLocating] = useState(false);
+  const [gpsDenied, setGpsDenied] = useState(false);
+  const mapRef = useRef<MapView>(null);
+  // Bumped on every manual pin move and on unmount, so a GPS fix that
+  // lands late never overwrites the pin the driver just placed.
+  const gpsOp = useRef(0);
+
+  const placePin = async (coord: Coord, source: 'gps' | 'manual', accuracyM: number | null = null, fixedAt?: number) => {
+    setDriverPin(coord, source, accuracyM, fixedAt);
+    rerender();
+    const label = await reverseGeocodeLabel(coord);
+    // Only keep the label if the pin hasn't moved again while geocoding.
+    if (label && driverCoord.latitude === coord.latitude && driverCoord.longitude === coord.longitude) {
+      driverPin.label = label;
+      rerender();
+    }
+  };
+
+  const locate = async () => {
+    const op = ++gpsOp.current;
+    setLocating(true);
+    const fix = await getFix(Location.Accuracy.High);
+    if (op !== gpsOp.current) return;
+    setLocating(false);
+    setGpsDenied(!fix);
+    if (!fix) return;
+    mapRef.current?.animateToRegion({ ...fix.coord, latitudeDelta: 0.01, longitudeDelta: 0.01 });
+    await placePin(fix.coord, 'gps', fix.accuracyM, fix.timestamp);
+  };
+
+  useEffect(() => {
+    // Keep a pin the driver already set (e.g. coming back from Settings).
+    if (driverPin.source === 'default') locate();
+    const id = setInterval(rerender, 30_000);
+    return () => {
+      clearInterval(id);
+      gpsOp.current++;
+    };
+  }, []);
+
+  const movePin = (e: MapPressEvent | MarkerDragStartEndEvent) => {
+    gpsOp.current++;
+    setLocating(false);
+    placePin(e.nativeEvent.coordinate, 'manual');
+  };
+
+  const pinNeeded = driverPin.source === 'default';
+  const stale = driverPin.source === 'gps' && driverPin.fixedAt != null && Date.now() - driverPin.fixedAt > STALE_MS;
+  const lowAccuracy = driverPin.source === 'gps' && (driverPin.accuracyM ?? 0) > LOW_ACCURACY_M;
+  const locStatus = locating
+    ? t('home.locLocating')
+    : pinNeeded
+      ? gpsDenied ? t('home.locDenied') : t('home.locNeedsPin')
+      : driverPin.source === 'manual'
+        ? t('home.locManual')
+        : stale
+          ? t('home.locStale', { min: Math.floor((Date.now() - driverPin.fixedAt!) / 60000) })
+          : lowAccuracy
+            ? t('home.locLowAccuracy', { m: Math.round(driverPin.accuracyM!) })
+            : t('home.locGps', { m: driverPin.accuracyM != null ? Math.round(driverPin.accuracyM) : '?', time: hhmm(driverPin.fixedAt!) });
 
   const pickPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -98,6 +175,18 @@ export default function HomeScreen({ navigation }: Props) {
 
   const submitRequest = async () => {
     if (submitting) return;
+    // TR-03: never dispatch to the fallback coordinate — the driver must
+    // have a GPS fix or have placed the pin themselves. Say so instead of
+    // ignoring the tap (the button used to be silently disabled here).
+    if (driverPin.source === 'default') {
+      notify(t('home.locNeedsPin'));
+      if (!locating) locate();
+      return;
+    }
+    if (mobility === 'immobile' && requestType === 'tow_only' && !dropoffAddress.trim()) {
+      notify(t('home.towDropoffLabel'));
+      return;
+    }
     // Nothing here is forced — categoryId/subissueId stay null if the
     // driver just taps REQUEST HELP with no detail, same as a real
     // breakdown call where the driver often doesn't know the cause.
@@ -123,6 +212,8 @@ export default function HomeScreen({ navigation }: Props) {
       // writes the real paths onto the job row (jobs.photos/videos).
       await jobsRepository.requestHelp();
       navigation.navigate('Matching');
+    } catch {
+      notify(t('auth.genericError'));
     } finally {
       setSubmitting(false);
     }
@@ -131,7 +222,7 @@ export default function HomeScreen({ navigation }: Props) {
   return (
     <Screen navigation={navigation}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={[styles.brand, isRTL && styles.rowReverse]}>
+        <Rise style={[styles.brand, isRTL && styles.rowReverse]}>
           <View style={{ flex: 1, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
             <Pressable style={styles.gearBtn} onPress={() => navigation.navigate('RepairHistory')} hitSlop={10}>
               <Clock size={18} color={colors.muted} />
@@ -146,17 +237,33 @@ export default function HomeScreen({ navigation }: Props) {
               <Gear size={18} color={colors.muted} />
             </Pressable>
           </View>
-        </View>
+        </Rise>
 
-        <View style={[styles.locbox, isRTL && styles.rowReverse]}>
-          <Pin size={18} />
-          <View>
-            <Text style={styles.locTitle}>{driverLocation}</Text>
-            <Text style={styles.locSub}>{t('home.autoDetected')}</Text>
-          </View>
-        </View>
+        <Rise i={1} style={styles.mapWrap}>
+          <MapView
+            ref={mapRef}
+            style={StyleSheet.absoluteFill}
+            initialRegion={{ ...driverCoord, latitudeDelta: pinNeeded ? 0.08 : 0.01, longitudeDelta: pinNeeded ? 0.08 : 0.01 }}
+            onPress={movePin}
+          >
+            <Marker coordinate={{ ...driverCoord }} title={t('home.pinTitle')} draggable onDragEnd={movePin} pinColor="#2a6df5" />
+          </MapView>
+        </Rise>
+        <Rise i={2}>
+          <Pressable style={[styles.locbox, isRTL && styles.rowReverse]} onPress={locate} disabled={locating}>
+            <View style={styles.locDot}>
+              <Ripple size={34} count={1} duration={2000} scaleTo={1.7} borderWidth={2} />
+              <Pin size={18} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.locTitle}>{pinNeeded ? t('home.locDragHint') : driverPinLabel()}</Text>
+              <Text style={[styles.locSub, (pinNeeded || stale || lowAccuracy) && styles.locWarn]}>{locStatus}</Text>
+            </View>
+            <Text style={styles.locAction}>{t('home.locUseGps')}</Text>
+          </Pressable>
+        </Rise>
 
-        <View>
+        <Rise i={3}>
           <Text style={styles.sectionLabel}>{t('home.mobilityQuestion')}</Text>
           <View style={[styles.chips, { marginBottom: 4 }]}>
             <Pressable style={[styles.pill, mobility === 'moves' && styles.pillSelected]} onPress={() => selectMobility('moves')}>
@@ -166,10 +273,10 @@ export default function HomeScreen({ navigation }: Props) {
               <Text style={[styles.pillText, mobility === 'immobile' && styles.pillTextSelected]}>{t('home.mobilityImmobile')}</Text>
             </Pressable>
           </View>
-        </View>
+        </Rise>
 
         {mobility === 'immobile' && (
-          <View>
+          <Rise y={-8}>
             <Text style={styles.subSectionLabel}>{t('home.towChoiceLabel')}</Text>
             <View style={styles.chips}>
               <Pressable
@@ -187,35 +294,44 @@ export default function HomeScreen({ navigation }: Props) {
             </View>
             {requestType === 'tow_only' && (
               <View style={{ marginTop: 10 }}>
-                <Text style={styles.subSectionLabel}>Where should it be towed to?</Text>
+                <Text style={styles.subSectionLabel}>{t('home.towDropoffLabel')}</Text>
                 <TextInput
                   style={styles.dropoffInput}
                   value={dropoffAddress}
                   onChangeText={setDropoffAddress}
-                  placeholder="Shop name or address"
+                  placeholder={t('home.towDropoffPlaceholder')}
                   placeholderTextColor={colors.line}
                 />
               </View>
             )}
-          </View>
+          </Rise>
         )}
 
-        <Pressable
-          style={styles.sos}
-          onPress={submitRequest}
-          disabled={submitting || (mobility === 'immobile' && requestType === 'tow_only' && !dropoffAddress.trim())}
-        >
-          <Siren />
-          <Text style={styles.sosLabel}>{t('home.sosLabel')}</Text>
-          <Text style={styles.sosSub}>
-            {mobility === 'immobile'
-              ? t(requestType === 'tow_only' ? 'home.sosSubTowOnly' : 'home.sosSubTowAndRepair')
-              : selected
-                ? t('home.sosSubSelected', { category: t(`category.${selected}`) })
-                : t('home.sosSubDefault')}
-          </Text>
-        </Pressable>
-        <Text style={styles.centerNote}>{t('home.centerNote')}</Text>
+        <Rise i={4} style={styles.sosWrap}>
+          <Ripple size={220} />
+          <Breathe>
+            <Animated.View style={sosPress.style}>
+              <Pressable
+                style={[styles.sos, pinNeeded && { opacity: 0.7 }]}
+                onPress={submitRequest}
+                onPressIn={sosPress.onPressIn}
+                onPressOut={sosPress.onPressOut}
+                disabled={submitting}
+              >
+                <Siren />
+                <Text style={styles.sosLabel}>{t('home.sosLabel')}</Text>
+                <Text style={styles.sosSub}>
+                  {mobility === 'immobile'
+                    ? t(requestType === 'tow_only' ? 'home.sosSubTowOnly' : 'home.sosSubTowAndRepair')
+                    : selected
+                      ? t('home.sosSubSelected', { category: t(`category.${selected}`) })
+                      : t('home.sosSubDefault')}
+                </Text>
+              </Pressable>
+            </Animated.View>
+          </Breathe>
+        </Rise>
+        <Rise i={5}><Text style={styles.centerNote}>{t('home.centerNote')}</Text></Rise>
 
         <View style={[styles.row, isRTL && styles.rowReverse]}>
           <Pressable style={styles.iconBox} onPress={() => setDetailsOpen((o) => !o)}>
@@ -228,23 +344,24 @@ export default function HomeScreen({ navigation }: Props) {
 
         {mobility === 'moves' && (
           <>
-            <View>
+            <Rise i={6}>
               <Text style={styles.sectionLabel}>{t('home.sectionLabel')}</Text>
               <View style={styles.chips}>
                 {issueCategoryIds.map((c) => (
-                  <Pressable
-                    key={c}
-                    style={[styles.pill, selected === c && styles.pillSelected]}
-                    onPress={() => selectCategory(c)}
-                  >
-                    <Text style={[styles.pillText, selected === c && styles.pillTextSelected]}>{t(`category.${c}`)}</Text>
-                  </Pressable>
+                  <Bump key={c} trigger={selected === c}>
+                    <Pressable
+                      style={[styles.pill, selected === c && styles.pillSelected]}
+                      onPress={() => selectCategory(c)}
+                    >
+                      <Text style={[styles.pillText, selected === c && styles.pillTextSelected]}>{t(`category.${c}`)}</Text>
+                    </Pressable>
+                  </Bump>
                 ))}
               </View>
-            </View>
+            </Rise>
 
             {selected && (
-              <View>
+              <Rise key={selected} y={-8}>
                 <Text style={styles.subSectionLabel}>{t('home.subSectionLabel')}</Text>
                 <View style={styles.chips}>
                   <Pressable
@@ -263,7 +380,7 @@ export default function HomeScreen({ navigation }: Props) {
                     </Pressable>
                   ))}
                 </View>
-              </View>
+              </Rise>
             )}
           </>
         )}
@@ -273,7 +390,7 @@ export default function HomeScreen({ navigation }: Props) {
         </Pressable>
 
         {detailsOpen && (
-          <View style={styles.detailsCard}>
+          <Rise y={-8} style={styles.detailsCard}>
             <Text style={styles.label}>{t('home.whatHappened')}</Text>
             <TextInput
               style={[styles.textArea, { textAlign: isRTL ? 'right' : 'left' }]}
@@ -302,7 +419,7 @@ export default function HomeScreen({ navigation }: Props) {
                 thumbColor="#fff"
               />
             </View>
-          </View>
+          </Rise>
         )}
 
         <Text style={styles.link}>{t('home.scheduleInstead')}</Text>
@@ -321,11 +438,16 @@ const styles = StyleSheet.create({
   locbox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderWidth: 2, borderColor: colors.line, borderStyle: 'dashed', borderRadius: radii.md, backgroundColor: '#fff' },
   locTitle: { fontWeight: '600', color: colors.ink },
   locSub: { color: colors.muted, fontSize: 12 },
+  locWarn: { color: colors.accentDark, fontWeight: '600' },
+  locAction: { fontSize: 12, fontWeight: '700', color: colors.accentDark },
+  mapWrap: { height: 180, borderRadius: radii.lg, borderWidth: 2, borderColor: colors.panelLine, overflow: 'hidden' },
+  sosWrap: { width: 220, height: 220, alignSelf: 'center', marginVertical: 8 },
   sos: {
     width: 220, height: 220, borderRadius: 110, backgroundColor: colors.accent,
     borderWidth: 3, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center',
-    gap: 8, alignSelf: 'center', marginVertical: 8,
+    gap: 8,
   },
+  locDot: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center' },
   sosLabel: { color: '#fff', fontWeight: '700', fontSize: 17, letterSpacing: 0.5 },
   sosSub: { color: '#fff', fontSize: 11, textAlign: 'center', paddingHorizontal: 24, opacity: 0.9 },
   centerNote: { textAlign: 'center', fontSize: 12, color: colors.muted },

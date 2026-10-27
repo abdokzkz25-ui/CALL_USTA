@@ -3,8 +3,8 @@ import { Coord } from '../data/fixtures';
 // Real distance math instead of a fixed etaMin per mechanic fixture —
 // makes the dispatch/matching screens react to actual coordinates
 // instead of always showing the same canned numbers.
-export function haversineMiles(a: Coord, b: Coord): number {
-  const R = 3958.8; // Earth radius, miles
+export function haversineKm(a: Coord, b: Coord): number {
+  const R = 6371; // Earth radius, km
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = toRad(b.latitude - a.latitude);
   const dLon = toRad(b.longitude - a.longitude);
@@ -15,8 +15,8 @@ export function haversineMiles(a: Coord, b: Coord): number {
 }
 
 /** Rough road-speed ETA — a service truck isn't making highway time on
- * every leg, so this errs toward a realistic average rather than a
- * straight-line best case. */
-export function estimateEtaMin(distanceMiles: number, avgMph = 32): number {
-  return Math.max(3, Math.round((distanceMiles / avgMph) * 60));
+ * every leg (and the Istanbul–Kocaeli corridor is congested), so this
+ * errs toward a realistic average rather than a straight-line best case. */
+export function estimateEtaMin(distanceKm: number, avgKmh = 50): number {
+  return Math.max(3, Math.round((distanceKm / avgKmh) * 60));
 }

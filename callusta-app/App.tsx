@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+// Makes `new URL()` work in React Native (used to parse join-fleet links).
+import 'react-native-url-polyfill/auto';
+import { useEffect } from 'react';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
@@ -7,9 +8,7 @@ import * as Linking from 'expo-linking';
 import { RootStackParamList } from './src/navigation/types';
 import { I18nProvider } from './src/i18n';
 import { ToastHost } from './src/components/Toast';
-import { supabase } from './src/lib/supabase';
 import { setPendingInviteToken } from './src/lib/fleetInvite';
-import { colors } from './src/theme';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import AuthScreen from './src/screens/AuthScreen';
 import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
@@ -36,29 +35,10 @@ import RepairHistoryScreen from './src/screens/RepairHistoryScreen';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
-/** Pulls access_token/refresh_token out of a Supabase auth-redirect URL.
- * They can land either in the query string or the URL fragment depending
- * on the flow — react-native-url-polyfill (imported by src/lib/supabase.ts)
- * is what makes `new URL()` work at all in RN, there's no DOM here to lean
- * on the way callusta-backoffice's browser client does. */
-function extractAuthParams(url: string): { access_token?: string; refresh_token?: string } {
-  try {
-    const parsed = new URL(url);
-    const fromQuery = new URLSearchParams(parsed.search);
-    const fromHash = new URLSearchParams(parsed.hash.replace(/^#/, ''));
-    return {
-      access_token: fromQuery.get('access_token') ?? fromHash.get('access_token') ?? undefined,
-      refresh_token: fromQuery.get('refresh_token') ?? fromHash.get('refresh_token') ?? undefined,
-    };
-  } catch {
-    return {};
-  }
-}
-
 /** A fleet manager's driver join-link: callusta://join-fleet?token=...
  * (real scheme — only opens directly from a standalone/EAS build, not
  * Expo Go, same limitation this project already has for the splash
- * screen). Same manual-parse approach as extractAuthParams above. */
+ * screen). */
 function extractJoinFleetToken(url: string): string | null {
   try {
     const parsed = new URL(url);
@@ -69,52 +49,11 @@ function extractJoinFleetToken(url: string): string | null {
   }
 }
 
+// Demo mode — accounts live in memory, so every launch starts signed out
+// on Welcome (see src/lib/demoAuth.ts).
 export default function App() {
-  const [booting, setBooting] = useState(true);
-  const [initialRoute, setInitialRoute] = useState<keyof RootStackParamList>('Welcome');
-  const handledUrls = useRef(new Set<string>());
-
-  // Session bootstrap: an already-logged-in user relaunching the app should
-  // land back on their dashboard, not Welcome. Role comes from the
-  // database (profiles.role), not client state — there isn't any client
-  // state to trust yet at this point.
-  useEffect(() => {
-    (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', session.user.id)
-          .single();
-        if (profile?.role === 'mechanic') setInitialRoute('MechanicDashboard');
-        else if (profile?.role === 'driver') setInitialRoute('Home');
-      }
-      setBooting(false);
-    })();
-  }, []);
-
-  // Password-reset deep link: the email link opens callusta://reset-password
-  // (or Expo Go's exp:// proxy in dev — Linking.createURL in
-  // ForgotPasswordScreen already accounts for that). detectSessionInUrl
-  // only works in a browser (see src/lib/supabase.ts), so the tokens are
-  // pulled out and applied by hand here instead.
-  useEffect(() => {
-    const applyUrl = async (url: string) => {
-      if (handledUrls.current.has(url)) return;
-      handledUrls.current.add(url);
-      const { access_token, refresh_token } = extractAuthParams(url);
-      if (access_token && refresh_token) {
-        await supabase.auth.setSession({ access_token, refresh_token });
-      }
-    };
-    const sub = Linking.addEventListener('url', ({ url }) => applyUrl(url));
-    Linking.getInitialURL().then((url) => { if (url) applyUrl(url); });
-    return () => sub.remove();
-  }, []);
-
-  // Driver join-link: store the token immediately (survives a cold start
-  // during the email-confirmation gap, see src/lib/fleetInvite.ts) and,
+  // Driver join-link: store the token immediately (survives a cold start,
+  // see src/lib/fleetInvite.ts) and,
   // if navigation is already mounted (the normal warm-app case — a
   // backgrounded/running app the driver taps the link from), jump
   // straight to a pre-filled signup instead of Welcome.
@@ -132,30 +71,10 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
-  // supabase.auth.setSession() above fires PASSWORD_RECOVERY — that's the
-  // actual trigger to navigate, not the raw URL event, since it only fires
-  // once Supabase has confirmed the tokens are a valid recovery session.
-  useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY' && navigationRef.isReady()) {
-        navigationRef.navigate('ResetPassword');
-      }
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
-
-  if (booting) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper }}>
-        <ActivityIndicator color={colors.accent} />
-      </View>
-    );
-  }
-
   return (
     <I18nProvider>
       <NavigationContainer ref={navigationRef}>
-        <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={initialRoute}>
+        <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }} initialRouteName="Welcome">
           <Stack.Screen name="Welcome" component={WelcomeScreen} />
           <Stack.Screen name="Auth" component={AuthScreen} />
           <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />

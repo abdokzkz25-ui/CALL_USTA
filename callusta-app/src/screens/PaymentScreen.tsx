@@ -4,12 +4,14 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, Card, PrimaryButton } from '../components/ui';
 import { Lock } from '../components/Icon';
+import { Bump, Rise } from '../components/Motion';
 import { colors, radii } from '../theme';
 import { jobsRepository, QuoteView } from '../data/jobsRepository';
 import { paymentMethodIds, driverAccount, lineItemI18nKey } from '../data/fixtures';
 import { describeIssue } from '../data/issues';
 import { notify } from '../components/Toast';
 import { useI18n } from '../i18n';
+import { formatTRY } from '../lib/money';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Payment'>;
 
@@ -59,7 +61,7 @@ export default function PaymentScreen({ navigation }: Props) {
   };
 
   const payLabel = () => {
-    const amount = (quote?.total ?? 0).toFixed(2);
+    const amount = formatTRY(quote?.total ?? 0);
     if (paying) return selected === 'fleet' ? t('payment.sendingInvoice') : t('payment.processing');
     if (selected === 'fleet') return t('payment.sendInvoiceBtn');
     if (selected === 'comcheck') return t('payment.verifyBtn', { amount });
@@ -81,7 +83,7 @@ export default function PaymentScreen({ navigation }: Props) {
     <Screen navigation={navigation}>
       <TopBar title={t('payment.title')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Card>
+        <Rise><Card>
           <View style={[styles.line, isRTL && styles.rowReverse]}>
             <Text style={styles.lineBold}>{quote.mechanicName}</Text>
             <Text />
@@ -93,18 +95,19 @@ export default function PaymentScreen({ navigation }: Props) {
           {quote.lineItems.map((li) => (
             <View key={li.key} style={[styles.line, { marginTop: 8 }, isRTL && styles.rowReverse]}>
               <Text style={styles.lineText}>{t(lineItemI18nKey[li.key] ?? li.key)}</Text>
-              <Text style={styles.lineText}>${li.amount}</Text>
+              <Text style={styles.lineText}>{formatTRY(li.amount)}</Text>
             </View>
           ))}
           <View style={[styles.total, isRTL && styles.rowReverse]}>
             <Text style={styles.totalText}>{t('payment.total')}</Text>
-            <Text style={styles.totalText}>${quote.total.toFixed(2)}</Text>
+            <Text style={styles.totalText}>{formatTRY(quote.total)}</Text>
           </View>
-        </Card>
+        </Card></Rise>
 
         <View style={{ gap: 10 }}>
-          {paymentMethodIds.map((id) => (
-            <View key={id}>
+          {paymentMethodIds.map((id, k) => (
+            <Rise key={id} i={k + 1}>
+              <Bump trigger={selected === id}>
               <Pressable
                 style={[styles.method, selected === id && styles.methodSel, isRTL && styles.rowReverse]}
                 onPress={() => { setSelected(id); setCodeError(false); }}
@@ -115,6 +118,7 @@ export default function PaymentScreen({ navigation }: Props) {
                   <Text style={[styles.muted, isRTL && styles.textRight]}>{t(methodLabelKey[id].sub)}</Text>
                 </View>
               </Pressable>
+              </Bump>
 
               {id === 'comcheck' && selected === 'comcheck' && (
                 <View style={styles.codeBox}>
@@ -139,7 +143,7 @@ export default function PaymentScreen({ navigation }: Props) {
                   </Text>
                 </View>
               )}
-            </View>
+            </Rise>
           ))}
         </View>
 

@@ -1,10 +1,11 @@
 import { PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, StyleProp, Text, View, ViewStyle } from 'react-native';
+import { Animated, Pressable, StyleSheet, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NavigationProp } from '@react-navigation/native';
 import { colors, radii } from '../theme';
 import { BackArrow } from './Icon';
 import { DemoMenu } from './DemoMenu';
+import { usePressScale } from './Motion';
 import { RootStackParamList } from '../navigation/types';
 
 export function Screen({ children, navigation }: PropsWithChildren<{ navigation?: NavigationProp<RootStackParamList> }>) {
@@ -36,18 +37,24 @@ export function Card({ children, style }: PropsWithChildren<{ style?: StyleProp<
 }
 
 export function PrimaryButton({ label, onPress, disabled }: { label: string; onPress?: () => void; disabled?: boolean }) {
+  const press = usePressScale();
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={[styles.btn, styles.btnPrimary, disabled && { opacity: 0.5 }]}>
-      <Text style={styles.btnPrimaryText}>{label}</Text>
-    </Pressable>
+    <Animated.View style={press.style}>
+      <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} disabled={disabled} style={[styles.btn, styles.btnPrimary, disabled && { opacity: 0.5 }]}>
+        <Text style={styles.btnPrimaryText}>{label}</Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
 export function OutlineButton({ label, onPress, children }: PropsWithChildren<{ label?: string; onPress?: () => void }>) {
+  const press = usePressScale();
   return (
-    <Pressable onPress={onPress} style={[styles.btn, styles.btnOutline]}>
-      {children ?? <Text style={styles.btnOutlineText}>{label}</Text>}
-    </Pressable>
+    <Animated.View style={press.style}>
+      <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} style={[styles.btn, styles.btnOutline]}>
+        {children ?? <Text style={styles.btnOutlineText}>{label}</Text>}
+      </Pressable>
+    </Animated.View>
   );
 }
 

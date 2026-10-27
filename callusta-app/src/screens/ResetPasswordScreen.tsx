@@ -4,17 +4,13 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput
 import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, PrimaryButton, Muted } from '../components/ui';
 import { colors, radii } from '../theme';
-import { supabase } from '../lib/supabase';
+import { updatePassword } from '../lib/demoAuth';
 import { useI18n } from '../i18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ResetPassword'>;
 
-// Only reached two ways: (1) the app's deep-link listener in App.tsx
-// received the emailed reset link, called supabase.auth.setSession() with
-// the tokens from it, and navigated here — there's already a real session
-// by the time this renders; or (2) Settings' "Change password" row, from an
-// already-logged-in user. Either way, updateUser({ password }) below just
-// needs a live session, which both paths guarantee.
+// Reached from Settings' "Change password" row by a signed-in user. Demo
+// mode has no emailed reset link, so that's the only way in.
 export default function ResetPasswordScreen({ navigation }: Props) {
   const { t, isRTL } = useI18n();
   const [password, setPassword] = useState('');
@@ -34,12 +30,7 @@ export default function ResetPasswordScreen({ navigation }: Props) {
       return;
     }
     setStatus('saving');
-    const { error } = await supabase.auth.updateUser({ password });
-    if (error) {
-      setError(t('auth.genericError'));
-      setStatus('error');
-      return;
-    }
+    updatePassword(password);
     setStatus('done');
   };
 

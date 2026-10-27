@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Call Usta",
+    "name": "Usta Çağır",
     "slug": "callusta-app",
     "version": "1.0.0",
     "scheme": "callusta",
@@ -13,7 +13,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#d6531c",
+        "backgroundColor": "#faf8f3",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -27,8 +27,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Call Usta needs access to your photos to upload verification documents.",
-          "cameraPermission": "Call Usta needs camera access to photograph verification documents."
+          "photosPermission": "Usta Çağır, doğrulama belgelerini yüklemek için fotoğraflarınıza erişmek ister.",
+          "cameraPermission": "Usta Çağır, doğrulama belgelerini fotoğraflamak için kameranıza erişmek ister."
         }
       ],
       [
@@ -43,7 +43,7 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Call Usta needs your location so drivers can see how far away you are and mechanics can see nearby job requests."
+          "locationAlwaysAndWhenInUsePermission": "Usta Çağır, sürücülerin ne kadar uzakta olduğunuzu ve ustaların yakındaki iş taleplerini görebilmesi için konumunuza erişmek ister."
         }
       ],
       "expo-sharing",

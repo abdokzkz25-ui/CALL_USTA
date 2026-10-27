@@ -1,36 +1,17 @@
 // ADR-4 (SAD.md): every external dependency sits behind an interface.
-// This file used to hold FixtureJobsRepository (the pitch-demo, fake-network
-// implementation) behind that interface. As of this pass it's the real
-// SupabaseJobsRepository (driver) / SupabaseMechanicRepository (mechanic)
-// implementation — the fixture data (mechanics list, static quote, etc.)
-// in ./fixtures.ts stays for screens this pass doesn't touch yet
-// (RepairHistory, mechanic earnings history), but the live job/quote/chat
-// path below is real.
-//
-// Known, deliberately-deferred gaps (see docs/callusta-technical-blueprint.md
-// §20 and docs/callusta-pricing-cancellation-dispute-policy.md):
-//  - No dispatch-broadcast Edge Function / mechanic location tracking yet
-//    — "nearby mechanics" is genuinely just "the open broadcast pool,
-//    first to claim wins" (SAD ADR-5), not a radius-filtered, mapped list.
-//  - ADR-10's range-disclosure gate (range_proposed/range_accepted) needs
-//    its own migration before it can be wired — not built here.
-//  - Payment charging stays fully mocked (card/ComCheck/fleet) — Stripe
-//    Connect is its own build item. `payments` has no client insert policy
-//    at all by design (real charge/payout needs a service-role Edge
-//    Function), so unlike jobs/quotes/chat/reviews below, nothing here
-//    writes a real payments row yet — that's still a real, open gap
-//    (docs/callusta-technical-blueprint.md §11), not solved in this pass.
-//  - Fleet approval stays a local timer stub — there's no /fleet queue UI
-//    yet for a quote to actually route to (same gap SAD/blueprint already
-//    call out), and `fleet_invoices` has no client insert policy by design
-//    (ADR-7 — real invoice creation needs a service-role Edge Function).
-//  - Requires migration 0005 (`profiles: matched driver reads mechanic`)
-//    to be run — without it, `getQuote()`/mechanic-name lookups fail RLS.
+// DEMO MODE: the Supabase implementations that used to live here are
+// replaced by in-memory ones backed by ./demoDb.ts — same interfaces, same
+// row shapes, so screens don't know the difference. demoDb's
+// simulateCounterparty() plays whoever is on the other end of a job
+// (mechanic/tow company for a driver, driver/fleet manager for a
+// provider), so the whole flow can be walked through on one phone.
+// Payments stay mocked exactly as before (no charge/payout exists).
 
-import { supabase } from '../lib/supabase';
 import { IssueCategoryId } from './issues';
 import { currentRequest, resetCurrentRequest, driverCoord, paymentState, Coord, LineItem, ChatMessage, handoffTravelFee, diagnosticHandoffRate } from './fixtures';
-import { haversineMiles } from '../lib/geo';
+import { haversineKm } from '../lib/geo';
+import { getCurrentRole, getProfile, requireUserId } from '../lib/demoAuth';
+import { db, findJob, updateJob, latestQuote, insertQuote, baseJob, newId, nowIso, simulateCounterparty, createFollowupRepairJob } from './demoDb';
 
 export type JobStatus =
   | 'requested'
@@ -195,15 +176,13 @@ export function isFleetPendingOverdue(fleetPendingSince: string | null): boolean
 // driver's own "notify again" button, just automatic instead of a tap.
 export const TOW_POOL_TIMEOUT_MS = 3 * 60 * 1000;
 
-async function fleetGatedStatus(
+function fleetGatedStatus(
   jobId: string,
   fleetStatus: JobStatus,
   soloStatus: JobStatus
-): Promise<{ status: JobStatus; fleet_pending_since: string | null }> {
-  const { data, error } = await supabase.from('jobs').select('fleet_id').eq('id', jobId).maybeSingle();
-  if (error) throw error;
-  const isFleet = !!data?.fleet_id;
-  return { status: isFleet ? fleetStatus : soloStatus, fleet_pending_since: isFleet ? new Date().toISOString() : null };
+): { status: JobStatus; fleet_pending_since: string | null } {
+  const isFleet = !!findJob(jobId)?.fleet_id;
+  return { status: isFleet ? fleetStatus : soloStatus, fleet_pending_since: isFleet ? nowIso() : null };
 }
 
 // Single active job per signed-in session — same pattern as fixtures.ts's
@@ -222,47 +201,26 @@ export function getActiveJobId() {
  * repair job has been auto-created (create_followup_repair_job, migration
  * 0016/0017), the driver's app needs to start tracking that new job
  * instead of the one that just finished. Exported for TrackingScreen. */
-export function switchActiveJobTo(jobId: string) {
+export function switchActiveJobTo(jobId: string | null) {
   activeJobId = jobId;
 }
 
 /** Finds the auto-created follow-up job for a completed tow_and_repair
- * job, if one exists yet — the RPC that creates it runs from the
- * provider's side (mechanic/towing company completeJob()), so there can
- * be a brief window right at completion where it hasn't landed. Returns
- * null rather than throwing in that case; callers poll. */
+ * job, if one exists yet — null rather than throwing; callers poll. */
 export async function getFollowUpJob(originalJobId: string): Promise<JobRow | null> {
-  const { data, error } = await supabase.from('jobs').select('*').eq('related_job_id', originalJobId).maybeSingle();
-  if (error) throw error;
-  return data as JobRow | null;
+  return db.jobs.find((j) => j.related_job_id === originalJobId) ?? null;
 }
 
-/** §7.3/§7.5, extended by ADR-12 — called from the provider side
- * (mechanic or towing company) on completing a tow job. Two distinct
- * cases, told apart by request_type/related_job_id, both landing here so
- * every completeJob() call site (mechanic AND towing company, priority-1
- * AND both fallbacks) only has to make one call and not know which case
- * it is:
- *  - `tow_and_repair` (priority-1: this provider tow'd the truck AND will
- *    repair it) — creates a brand-new, separately-priced repair job
- *    (migration 0016/0017/0020's create_followup_repair_job).
- *  - `tow_only` with a related_job_id (ADR-12's priority-2 fallback: this
- *    was the auto-created tow that delivered a truck to a sight-unseen
- *    mechanic's shop) — advances that already-existing, already-priced
- *    repair job from `awaiting_tow_for_repair` to on-site assessment
- *    (migration 0020's advance_repair_after_tow_delivery) instead of
- *    creating a new one.
- * A no-op for a plain tow_only job with no related_job_id (§7.2: nothing
- * else happens after transport) — both RPCs also check this server-side,
- * so this is just to avoid an unnecessary round-trip on the common case. */
-async function advanceLinkedJobsAfterCompletion(jobId: string): Promise<void> {
-  const job = await fetchJob(jobId);
+/** §7.3/§7.5 — in demo mode only the tow_and_repair follow-up exists
+ * (createFollowupRepairJob); the priority-2 "tow delivers to a remote
+ * estimator" path advances the waiting repair job straight to on-site
+ * assessment, standing in for migration 0020's RPC. */
+function advanceLinkedJobsAfterCompletion(jobId: string): void {
+  const job = findJob(jobId);
   if (job?.request_type === 'tow_and_repair') {
-    const { error } = await supabase.rpc('create_followup_repair_job', { completed_tow_job_id: jobId });
-    if (error) throw error;
+    createFollowupRepairJob(jobId);
   } else if (job?.request_type === 'tow_only' && job.related_job_id) {
-    const { error } = await supabase.rpc('advance_repair_after_tow_delivery', { completed_tow_job_id: jobId });
-    if (error) throw error;
+    updateJob(job.related_job_id, { status: 'on_site_assessment' }, (j) => j.status === 'awaiting_tow_for_repair');
   }
 }
 
@@ -279,97 +237,39 @@ export function getPreviewJobId() {
   return previewJobId;
 }
 
-async function requireUserId(): Promise<string> {
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) throw new Error('Not signed in');
-  return data.user.id;
+/** Reads a job and lets the simulated counterparty take its turn first. */
+function fetchJob(jobId: string): JobRow | null {
+  return simulateCounterparty(findJob(jobId), getCurrentRole());
 }
 
-async function fetchJob(jobId: string): Promise<JobRow | null> {
-  const { data, error } = await supabase.from('jobs').select('*').eq('id', jobId).maybeSingle();
-  if (error) throw error;
-  return data as JobRow | null;
-}
-
-// Job-context photo/video (what's wrong with the truck) — a private
-// `job-media` bucket, distinct from `verification-docs` (identity/credential
-// documents, deliberately deferred — docs/callusta-technical-blueprint.md §20).
-// Path convention `<job_id>/<kind>.<ext>`, RLS-scoped to job participants.
-// `fetch(uri).arrayBuffer()` again, no expo-file-system dependency needed.
-async function uploadJobMedia(jobId: string, localUri: string, mimeType: string | undefined, kind: 'photo' | 'video'): Promise<string> {
-  const ext = (mimeType?.split('/')[1] || (kind === 'photo' ? 'jpg' : 'mp4')).replace('jpeg', 'jpg');
-  const path = `${jobId}/${kind}.${ext}`;
-  const response = await fetch(localUri);
-  const arrayBuffer = await response.arrayBuffer();
-  const { error } = await supabase.storage
-    .from('job-media')
-    .upload(path, arrayBuffer, { contentType: mimeType || (kind === 'photo' ? 'image/jpeg' : 'video/mp4') });
-  if (error) throw error;
-  return path;
-}
-
-/** Signed URLs (bucket is private) for a job's attached photo/video, if
- * any — used by the mechanic side to actually view what was attached. */
+/** Demo mode has no media storage — the local device URI picked on Home
+ * is stored on the job as-is, and only displays on the same device. */
 export async function getJobMediaUrls(job: JobRow): Promise<{ photoUrl: string | null; videoUrl: string | null }> {
-  const [photoUrl, videoUrl] = await Promise.all([
-    job.photos[0]
-      ? supabase.storage.from('job-media').createSignedUrl(job.photos[0], 600).then((r) => r.data?.signedUrl ?? null)
-      : Promise.resolve(null),
-    job.videos[0]
-      ? supabase.storage.from('job-media').createSignedUrl(job.videos[0], 600).then((r) => r.data?.signedUrl ?? null)
-      : Promise.resolve(null),
-  ]);
-  return { photoUrl, videoUrl };
+  return { photoUrl: job.photos[0] ?? null, videoUrl: job.videos[0] ?? null };
 }
 
 export type MatchedMechanic = { name: string; rating: number | null; specialty: string; coord: Coord | null };
 // §7 — a matched provider on a tow job is a towing company, not a
-// mechanic; no `specialty`/live location for it yet (towing companies
-// don't ping a live position the way migration 0008 has mechanics do).
+// mechanic; no `specialty`/live location for it yet.
 export type MatchedProvider = { kind: 'mechanic' | 'towing_company'; name: string; rating: number | null; specialty: string; coord: Coord | null };
 
-/** Looks up a mechanic's display info for a job that's been claimed but
- * doesn't have a quote yet (Matching screen) — getQuote() below covers
- * the same lookup once a quote exists. Requires migration 0005. `coord` is
- * the mechanic's last-pinged real position (migration 0008) — null until
- * they've granted location permission and pinged at least once. */
-async function fetchMechanicInfo(mechanicId: string): Promise<MatchedMechanic> {
-  const [{ data: profile, error: profileErr }, { data: mechProfile, error: mechErr }] = await Promise.all([
-    supabase.from('profiles').select('full_name').eq('id', mechanicId).maybeSingle(),
-    supabase.from('mechanic_profiles').select('rating_avg, services, lat, lng').eq('id', mechanicId).maybeSingle(),
-  ]);
-  if (profileErr) throw profileErr;
-  if (mechErr) throw mechErr;
+function fetchMechanicInfo(mechanicId: string): MatchedMechanic {
+  const mp = db.mechanic_profiles.find((m) => m.id === mechanicId);
   return {
-    name: profile?.full_name || 'Your mechanic',
-    rating: mechProfile?.rating_avg ?? null,
-    specialty: (mechProfile?.services ?? []).join(', '),
-    coord: mechProfile?.lat != null && mechProfile?.lng != null ? { latitude: mechProfile.lat, longitude: mechProfile.lng } : null,
+    name: getProfile(mechanicId)?.full_name || 'Your mechanic',
+    rating: mp?.rating_avg ?? null,
+    specialty: (mp?.services ?? []).join(', '),
+    coord: mp?.lat != null && mp?.lng != null ? { latitude: mp.lat, longitude: mp.lng } : null,
   };
 }
 
-/** Same lookup as fetchMechanicInfo, for a towing company (§7's new
- * dispatched party). towing_company_profiles has no `services`/live
- * lat-lng yet (§19 — no location-ping equivalent to migration 0008 built
- * for towing companies), so specialty/coord are always blank/null. */
-async function fetchTowingCompanyInfo(towingCompanyId: string): Promise<MatchedMechanic> {
-  const { data: profile, error } = await supabase.from('profiles').select('full_name').eq('id', towingCompanyId).maybeSingle();
-  if (error) throw error;
-  return { name: profile?.full_name || 'Your tow provider', rating: null, specialty: '', coord: null };
+function fetchTowingCompanyInfo(towingCompanyId: string): MatchedMechanic {
+  return { name: getProfile(towingCompanyId)?.full_name || 'Your tow provider', rating: null, specialty: '', coord: null };
 }
 
-/** Provider-agnostic version of fetchMechanicInfo/fetchTowingCompanyInfo —
- * reads whichever of job.mechanic_id/towing_company_id is actually set.
- * Returns null if neither is (job not yet claimed by anyone). */
-async function fetchProviderInfo(job: JobRow): Promise<MatchedProvider | null> {
-  if (job.mechanic_id) {
-    const info = await fetchMechanicInfo(job.mechanic_id);
-    return { kind: 'mechanic', ...info };
-  }
-  if (job.towing_company_id) {
-    const info = await fetchTowingCompanyInfo(job.towing_company_id);
-    return { kind: 'towing_company', ...info };
-  }
+function fetchProviderInfo(job: JobRow): MatchedProvider | null {
+  if (job.mechanic_id) return { kind: 'mechanic', ...fetchMechanicInfo(job.mechanic_id) };
+  if (job.towing_company_id) return { kind: 'towing_company', ...fetchTowingCompanyInfo(job.towing_company_id) };
   return null;
 }
 
@@ -464,78 +364,46 @@ export interface JobsRepository {
   submitReview(rating: number, comment: string | null): Promise<void>;
 }
 
-class SupabaseJobsRepository implements JobsRepository {
+const OPEN_POOL_FIELDS = (j: JobRow): OpenPoolJob => ({
+  id: j.id,
+  category: j.category,
+  subcategory: j.subcategory,
+  description: j.description,
+  blocking_traffic: j.blocking_traffic,
+  lat: j.lat,
+  lng: j.lng,
+  created_at: j.created_at,
+  request_type: j.request_type,
+  mobility: j.mobility,
+  released_to_towing_companies: j.released_to_towing_companies,
+  released_to_towing_mechanics: j.released_to_towing_mechanics,
+});
+
+class DemoJobsRepository implements JobsRepository {
   async requestHelp() {
-    const driverId = await requireUserId();
-    // Snapshotted at request time (jobs.fleet_id's own column comment,
-    // 0002_mobile_schema.sql) — a later admin change to profiles.fleet_id
-    // shouldn't retroactively change who's billed for an already-created
-    // job. Was missing entirely before this fix: every job's fleet_id was
-    // silently null even for a genuinely fleet-linked driver, which would
-    // have structurally broken the whole fleet-approval/dashboard chain.
-    const { data: profile } = await supabase.from('profiles').select('fleet_id').eq('id', driverId).maybeSingle();
-    // §2/§7 — tow-only has nothing to diagnose (category/subcategory stay
-    // null); §7.2's tow-only pool is releasable to towing companies
-    // immediately since there's no mechanic-priority stage for it at all,
-    // unlike tow_and_repair which starts withheld (migration 0011's
-    // released_to_towing_companies default false is correct for that case).
+    const driverId = requireUserId();
+    // Snapshotted at request time — a later change to the driver's fleet
+    // link shouldn't retroactively change who approves an existing job.
     const isTow = currentRequest.requestType !== 'repair';
-    const { data, error } = await supabase
-      .from('jobs')
-      .insert({
-        driver_id: driverId,
-        fleet_id: profile?.fleet_id ?? null,
-        status: 'requested',
-        category: isTow ? null : currentRequest.categoryId,
-        subcategory: isTow ? null : currentRequest.subissueId,
-        description: currentRequest.description || null,
-        blocking_traffic: currentRequest.blockingTraffic,
-        mobility: currentRequest.mobility,
-        request_type: currentRequest.requestType,
-        released_to_towing_companies: currentRequest.requestType === 'tow_only',
-        // Real GPS wiring isn't in this pass either (Home still shows the
-        // fixture driverLocation string) — using the same fixture
-        // coordinate keeps the map/ETA math consistent until that lands.
-        lat: driverCoord.latitude,
-        lng: driverCoord.longitude,
-        // ADR-12/§7.2 — tow-only asks the driver for a drop-off directly;
-        // tow_and_repair leaves this null until a mechanic is assigned
-        // (§7.3 derives it from that mechanic's shop_address). No
-        // geocoding service is wired (no additional-packages allowance),
-        // so a driver-typed address never gets real coordinates — §7.6's
-        // distance/time estimate degrades to "address only" for it.
-        dropoff_address: currentRequest.requestType === 'tow_only' ? currentRequest.dropoffAddress || null : null,
-      })
-      .select('id')
-      .single();
-    if (error) throw error;
-    activeJobId = data.id;
-
-    // Upload any attached photo/video now that a job id exists to scope
-    // the storage path to. Failure here shouldn't block the request
-    // itself — a driver mid-breakdown needs the request to go through
-    // either way; the attachment is a real, but non-critical, gap if it
-    // fails (not silently claimed as done — logged instead).
-    const uploads: Promise<void>[] = [];
-    if (currentRequest.photoUri) {
-      uploads.push(
-        uploadJobMedia(data.id, currentRequest.photoUri, currentRequest.photoMimeType, 'photo')
-          .then((path) => supabase.from('jobs').update({ photos: [path] }).eq('id', data.id))
-          .then(() => undefined)
-          .catch((e) => console.warn('Job photo upload failed:', e))
-      );
-    }
-    if (currentRequest.videoUri) {
-      uploads.push(
-        uploadJobMedia(data.id, currentRequest.videoUri, currentRequest.videoMimeType, 'video')
-          .then((path) => supabase.from('jobs').update({ videos: [path] }).eq('id', data.id))
-          .then(() => undefined)
-          .catch((e) => console.warn('Job video upload failed:', e))
-      );
-    }
-    await Promise.all(uploads);
-
-    return { jobId: data.id };
+    const job = baseJob({
+      driver_id: driverId,
+      fleet_id: getProfile(driverId)?.fleet_id ?? null,
+      category: isTow ? null : currentRequest.categoryId,
+      subcategory: isTow ? null : currentRequest.subissueId,
+      description: currentRequest.description || null,
+      blocking_traffic: currentRequest.blockingTraffic,
+      mobility: currentRequest.mobility,
+      request_type: currentRequest.requestType,
+      released_to_towing_companies: currentRequest.requestType === 'tow_only',
+      lat: driverCoord.latitude,
+      lng: driverCoord.longitude,
+      dropoff_address: currentRequest.requestType === 'tow_only' ? currentRequest.dropoffAddress || null : null,
+      photos: currentRequest.photoUri ? [currentRequest.photoUri] : [],
+      videos: currentRequest.videoUri ? [currentRequest.videoUri] : [],
+    });
+    db.jobs.push(job);
+    activeJobId = job.id;
+    return { jobId: job.id };
   }
 
   async getJob() {
@@ -545,36 +413,24 @@ class SupabaseJobsRepository implements JobsRepository {
 
   async getMatchedMechanic() {
     if (!activeJobId) return null;
-    const job = await fetchJob(activeJobId);
+    const job = fetchJob(activeJobId);
     if (!job?.mechanic_id) return null;
     return fetchMechanicInfo(job.mechanic_id);
   }
 
   async getMatchedProvider() {
     if (!activeJobId) return null;
-    const job = await fetchJob(activeJobId);
-    if (!job) return null;
-    return fetchProviderInfo(job);
+    const job = fetchJob(activeJobId);
+    return job ? fetchProviderInfo(job) : null;
   }
 
   async getQuote(): Promise<QuoteView | null> {
     if (!activeJobId) return null;
-    const job = await fetchJob(activeJobId);
+    const job = fetchJob(activeJobId);
     if (!job) return null;
-    const { data: quoteRow, error: quoteErr } = await supabase
-      .from('quotes')
-      .select('*')
-      .eq('job_id', activeJobId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (quoteErr) throw quoteErr;
-    // §7.5 — a quote's provider is whichever of mechanic_id/towing_company_id
-    // is set (migration 0013); a tow-only job never has a mechanic_id at all.
-    const provider = await fetchProviderInfo(job);
-    if (!quoteRow || !provider) return null;
-
-    const q = quoteRow as QuoteRowRaw;
+    const q = latestQuote(activeJobId);
+    const provider = fetchProviderInfo(job);
+    if (!q || !provider) return null;
     return {
       quoteId: q.id,
       mechanicId: job.mechanic_id,
@@ -591,134 +447,92 @@ class SupabaseJobsRepository implements JobsRepository {
     };
   }
 
-  /** Independent-driver-only (§13) — a fleet job's range never reaches
-   * `range_proposed` in the first place (claimJob() below routes it
-   * straight to `range_pending_fleet_approval`), so this guard is mostly
-   * defensive: it stops a stale UI from writing over a fleet manager's
-   * pending decision if it somehow gets called on the wrong job. */
   async acceptRange() {
     if (!activeJobId) return;
-    const { data, error } = await supabase
-      .from('jobs')
-      .update({ status: 'range_accepted', range_accepted_at: new Date().toISOString() })
-      .eq('id', activeJobId)
-      .eq('status', 'range_proposed')
-      .select('id, request_type, released_to_towing_companies')
-      .maybeSingle();
-    if (error) throw error;
-    // ADR-12/§7.3 — a range only ever gets disclosed sight-unseen (no
-    // travel) for a tow_and_repair job that's already in the fallback
-    // pool; every other range (a plain repair job) is unaffected by this.
-    if (data?.request_type === 'tow_and_repair' && data.released_to_towing_companies) {
-      await this.confirmTowForRemoteEstimate(data.id);
+    const job = updateJob(activeJobId, { status: 'range_accepted', range_accepted_at: nowIso() }, (j) => j.status === 'range_proposed');
+    // ADR-12/§7.3 — a sight-unseen range on a released tow_and_repair job
+    // dispatches the tow that brings the truck to the estimator's shop.
+    if (job?.request_type === 'tow_and_repair' && job.released_to_towing_companies) {
+      await this.confirmTowForRemoteEstimate(job.id);
     }
   }
 
+  /** In-memory version of migration 0020's create_tow_for_remote_estimate. */
   async confirmTowForRemoteEstimate(jobId: string) {
-    const { error } = await supabase.rpc('create_tow_for_remote_estimate', { repair_job_id: jobId });
-    if (error) throw error;
+    const repair = updateJob(jobId, { status: 'awaiting_tow_for_repair' }, (j) => j.status === 'range_accepted');
+    if (!repair) return;
+    const shop = db.mechanic_profiles.find((m) => m.id === repair.mechanic_id);
+    db.jobs.push(
+      baseJob({
+        driver_id: repair.driver_id,
+        fleet_id: repair.fleet_id,
+        request_type: 'tow_only',
+        mobility: 'immobile',
+        released_to_towing_companies: true,
+        related_job_id: repair.id,
+        lat: repair.lat,
+        lng: repair.lng,
+        dropoff_address: shop?.shop_address ?? null,
+        dropoff_lat: shop?.shop_lat ?? null,
+        dropoff_lng: shop?.shop_lng ?? null,
+      }),
+    );
   }
 
   async releaseTowJobToFallbackIfStale(job: JobRow) {
     const stale = Date.now() - new Date(job.created_at).getTime() > TOW_POOL_TIMEOUT_MS;
     if (!stale || job.status !== 'requested') return;
     if (job.request_type === 'tow_and_repair' && !job.mechanic_id && !job.released_to_towing_companies) {
-      const { error } = await supabase
-        .from('jobs')
-        .update({ released_to_towing_companies: true })
-        .eq('id', job.id)
-        .eq('status', 'requested')
-        .is('mechanic_id', null);
-      if (error) throw error;
+      updateJob(job.id, { released_to_towing_companies: true }, (j) => j.status === 'requested' && !j.mechanic_id);
     } else if (job.request_type === 'tow_only' && !job.towing_company_id && !job.mechanic_id && !job.released_to_towing_mechanics) {
-      const { error } = await supabase
-        .from('jobs')
-        .update({ released_to_towing_mechanics: true })
-        .eq('id', job.id)
-        .eq('status', 'requested')
-        .is('towing_company_id', null)
-        .is('mechanic_id', null);
-      if (error) throw error;
+      updateJob(job.id, { released_to_towing_mechanics: true }, (j) => j.status === 'requested' && !j.towing_company_id && !j.mechanic_id);
     }
   }
 
   async declineRange(reasonKey: string | null) {
     if (!activeJobId) return;
-    const { error } = await supabase
-      .from('jobs')
-      .update({ status: 'cancelled', cancel_reason: reasonKey, cancelled_by: 'driver' })
-      .eq('id', activeJobId)
-      .eq('status', 'range_proposed');
-    if (error) throw error;
+    updateJob(activeJobId, { status: 'cancelled', cancel_reason: reasonKey, cancelled_by: 'driver' }, (j) => j.status === 'range_proposed');
     activeJobId = null;
     resetCurrentRequest();
   }
 
   async escalateFleetApproval() {
     if (!activeJobId) return;
-    const { error } = await supabase
-      .from('jobs')
-      .update({ fleet_escalated_at: new Date().toISOString() })
-      .eq('id', activeJobId)
-      .in('status', ['range_pending_fleet_approval', 'fleet_approval_pending', 'tow_pending_fleet_approval']);
-    if (error) throw error;
+    updateJob(activeJobId, { fleet_escalated_at: nowIso() }, (j) =>
+      ['range_pending_fleet_approval', 'fleet_approval_pending', 'tow_pending_fleet_approval'].includes(j.status)
+    );
   }
 
-  // Independent-driver-only (§13) — a fleet job's status is already
-  // `fleet_approval_pending` by the time a quote exists (submitQuote()'s
-  // fleetGatedStatus), never `quoted`, so the WHERE guard below makes this
-  // a no-op if it's somehow called on the wrong job rather than silently
-  // overwriting a fleet manager's pending decision.
   async acceptQuote() {
     if (!activeJobId) return;
-    const quote = await this.getQuote();
-    if (!quote) return;
-    const [{ error: qErr }, { error: jErr }] = await Promise.all([
-      supabase.from('quotes').update({ status: 'accepted' }).eq('id', quote.quoteId),
-      supabase.from('jobs').update({ status: 'accepted' }).eq('id', activeJobId).eq('status', 'quoted'),
-    ]);
-    if (qErr) throw qErr;
-    if (jErr) throw jErr;
+    const q = latestQuote(activeJobId);
+    if (!q) return;
+    const job = updateJob(activeJobId, { status: 'accepted' }, (j) => j.status === 'quoted');
+    if (job) q.status = 'accepted';
   }
 
   async declineQuote(reasonKey: string | null) {
     if (!activeJobId) return;
-    const quote = await this.getQuote();
-    await Promise.all([
-      quote ? supabase.from('quotes').update({ status: 'declined' }).eq('id', quote.quoteId) : Promise.resolve(),
-      supabase.from('jobs').update({ status: 'cancelled', cancel_reason: reasonKey, cancelled_by: 'driver' }).eq('id', activeJobId).eq('status', 'quoted'),
-    ]);
+    const q = latestQuote(activeJobId);
+    const job = updateJob(activeJobId, { status: 'cancelled', cancel_reason: reasonKey, cancelled_by: 'driver' }, (j) => j.status === 'quoted');
+    if (job && q) q.status = 'declined';
   }
 
   async getChatMessages(): Promise<ChatMessage[]> {
     if (!activeJobId) return [];
-    const userId = await requireUserId();
-    const { data, error } = await supabase
-      .from('chat_messages')
-      .select('sender_id, text')
-      .eq('job_id', activeJobId)
-      .order('created_at', { ascending: true });
-    if (error) throw error;
-    return (data ?? []).map((m) => ({ from: m.sender_id === userId ? 'me' : 'them', text: m.text }));
+    const userId = requireUserId();
+    return db.chat_messages
+      .filter((m) => m.job_id === activeJobId)
+      .map((m) => ({ from: m.sender_id === userId ? 'me' : 'them', text: m.text }));
   }
 
   async sendChatMessage(text: string) {
     if (!activeJobId || !text.trim()) return;
-    const userId = await requireUserId();
-    const { error } = await supabase
-      .from('chat_messages')
-      .insert({ job_id: activeJobId, sender_id: userId, text: text.trim() });
-    if (error) throw error;
+    db.chat_messages.push({ id: newId('msg'), job_id: activeJobId, sender_id: requireUserId(), text: text.trim(), created_at: nowIso() });
   }
 
   async pay(methodId: string) {
-    // `payments` has NO client insert policy at all, by design (SAD ADR-7 /
-    // docs/callusta-technical-blueprint.md §11) — real charge/payout creation
-    // is meant to run through a service-role Edge Function (needs the
-    // Stripe secret key), which doesn't exist yet. A client insert here
-    // would just be rejected by RLS, so this stays a mocked, no-write
-    // charge — same honest gap the blueprint already calls out ("fails
-    // closed but incomplete"), not routed around for convenience.
+    // Mocked by design — no charge/payout implementation exists.
     paymentState.method = methodId;
   }
 
@@ -728,7 +542,7 @@ class SupabaseJobsRepository implements JobsRepository {
 
   async cancelJob(reasonKey: string | null) {
     if (activeJobId) {
-      await supabase.from('jobs').update({ status: 'cancelled', cancel_reason: reasonKey, cancelled_by: 'driver' }).eq('id', activeJobId);
+      updateJob(activeJobId, { status: 'cancelled', cancel_reason: reasonKey, cancelled_by: 'driver' });
     }
     activeJobId = null;
     resetCurrentRequest();
@@ -736,18 +550,15 @@ class SupabaseJobsRepository implements JobsRepository {
 
   async submitReview(rating: number, comment: string | null) {
     if (activeJobId) {
-      const userId = await requireUserId();
-      const { error } = await supabase
-        .from('reviews')
-        .insert({ job_id: activeJobId, author_id: userId, rating, comment });
-      if (error) throw error;
+      db.reviews.push({ id: newId('review'), job_id: activeJobId, author_id: requireUserId(), rating, comment });
     }
     activeJobId = null;
     resetCurrentRequest();
   }
 }
 
-export const jobsRepository: JobsRepository = new SupabaseJobsRepository();
+export const jobsRepository: JobsRepository = new DemoJobsRepository();
+
 
 // ============================================================
 // Mechanic-side — never went through an interface at all before this
@@ -764,14 +575,17 @@ export interface MechanicRepository {
   /** The real open broadcast pool (SAD ADR-5: nearest-available, first-
    * accept — not a driver-picked list). RLS already scopes this to jobs
    * with status='requested' and mechanic_id null, verified-mechanic-only.
-   * When `nearFrom` is given, filtered client-side to `radiusMi` of it —
+   * When `nearFrom` is given, filtered client-side to `radiusKm` of it —
    * simple haversine, not a PostGIS query (ADR-5: not an optimization
    * engine); omit it (no location permission yet) to see the whole pool. */
-  listOpenPool(nearFrom?: { coord: Coord; radiusMi: number }): Promise<OpenPoolJob[]>;
+  listOpenPool(nearFrom?: { coord: Coord; radiusKm: number }): Promise<OpenPoolJob[]>;
   /** Fetches one open-pool job's full detail for the pre-claim preview
    * (MechanicJob's 'request' stage) — still readable via the "mechanic
    * reads open pool" RLS policy since it's not claimed yet. */
   getPreviewJob(jobId: string): Promise<JobRow | null>;
+  /** This mechanic's own shop on file (null fields if none) — decides
+   * whether "needs shop" on MechanicJob is a tow to here or a handoff. */
+  getOwnShop(): Promise<{ address: string | null; lat: number | null; lng: number | null } | null>;
   /** ADR-10: claiming a job now requires disclosing a price range +
    * reasoning in the same step (status → `range_proposed`, or
    * `range_pending_fleet_approval` for a fleet-sponsored job, §13) — a
@@ -842,184 +656,118 @@ export interface MechanicRepository {
   completeJob(): Promise<void>;
 }
 
-class SupabaseMechanicRepository implements MechanicRepository {
+class DemoMechanicRepository implements MechanicRepository {
+  private profile() {
+    const userId = requireUserId();
+    return db.mechanic_profiles.find((m) => m.id === userId) ?? null;
+  }
+
   async getAvailability() {
-    const userId = await requireUserId();
-    const { data, error } = await supabase
-      .from('mechanic_profiles')
-      .select('availability')
-      .eq('id', userId)
-      .maybeSingle();
-    if (error) throw error;
-    return data?.availability ?? false;
+    return this.profile()?.availability ?? false;
   }
 
   async setAvailability(available: boolean) {
-    const userId = await requireUserId();
-    const { error } = await supabase.from('mechanic_profiles').update({ availability: available }).eq('id', userId);
-    if (error) throw error;
+    const mp = this.profile();
+    if (mp) mp.availability = available;
   }
 
   async updateMyLocation(coord: Coord) {
-    const userId = await requireUserId();
-    const { error } = await supabase
-      .from('mechanic_profiles')
-      .update({ lat: coord.latitude, lng: coord.longitude, location_updated_at: new Date().toISOString() })
-      .eq('id', userId);
-    if (error) throw error;
+    const mp = this.profile();
+    if (mp) Object.assign(mp, { lat: coord.latitude, lng: coord.longitude });
   }
 
-  async listOpenPool(nearFrom?: { coord: Coord; radiusMi: number }): Promise<OpenPoolJob[]> {
-    // §21's RLS already scopes what comes back (plain repair jobs always;
-    // tow_and_repair only if this mechanic offers towing and it hasn't
-    // been released to the towing-company pool yet) — this query doesn't
-    // need its own request_type filter, just to select+surface the column
-    // so the dashboard can show a tow-capable mechanic which is which.
-    const { data, error } = await supabase
-      .from('jobs')
-      .select('id, category, subcategory, description, blocking_traffic, lat, lng, created_at, request_type, mobility, released_to_towing_companies, released_to_towing_mechanics')
-      .eq('status', 'requested')
-      .is('mechanic_id', null)
-      .order('created_at', { ascending: true });
-    if (error) throw error;
-    const pool = data ?? [];
+  async listOpenPool(nearFrom?: { coord: Coord; radiusKm: number }): Promise<OpenPoolJob[]> {
+    // Mirrors the old RLS scoping: plain repair jobs always; tow jobs only
+    // for a towing-capable mechanic, and tow_only only once released to
+    // mechanics (§21).
+    const offersTowing = this.profile()?.offers_towing ?? false;
+    const pool = db.jobs
+      .filter((j) => j.status === 'requested' && !j.mechanic_id)
+      .filter((j) => {
+        if (j.request_type === 'repair') return true;
+        if (j.request_type === 'tow_and_repair') return offersTowing || j.released_to_towing_companies;
+        return offersTowing && j.released_to_towing_mechanics && !j.towing_company_id;
+      })
+      .map(OPEN_POOL_FIELDS);
     if (!nearFrom) return pool;
     return pool.filter((job) => {
-      // ADR-12/§21 — the sight-unseen fallback pool is deliberately NOT
-      // radius-filtered (this mechanic never travels to the truck; the
-      // truck travels to them), unlike every other case here.
+      // The sight-unseen fallback pool isn't radius-filtered — the truck
+      // travels to the mechanic, not the other way round.
       if (job.request_type === 'tow_and_repair' && job.released_to_towing_companies) return true;
-      if (job.lat == null || job.lng == null) return true; // no job location yet — don't hide it
-      return haversineMiles(nearFrom.coord, { latitude: job.lat, longitude: job.lng }) <= nearFrom.radiusMi;
+      if (job.lat == null || job.lng == null) return true;
+      return haversineKm(nearFrom.coord, { latitude: job.lat, longitude: job.lng }) <= nearFrom.radiusKm;
     });
   }
 
   async getPreviewJob(jobId: string) {
-    return fetchJob(jobId);
+    return findJob(jobId);
   }
 
-  /** Returns false if someone else claimed it first — the RLS claim
-   * policy's WHERE clause (status='requested' AND mechanic_id is null)
-   * makes this a safe race: at most one mechanic's UPDATE actually
-   * matches a row. */
+  async getOwnShop() {
+    const mp = this.profile();
+    return mp ? { address: mp.shop_address, lat: mp.shop_lat, lng: mp.shop_lng } : null;
+  }
+
   async claimJob(jobId: string, range: PriceRange) {
-    const userId = await requireUserId();
-    // §13 — a fleet-sponsored job's range goes to the fleet manager, not
-    // straight to the driver's own accept/decline buttons.
-    const { status, fleet_pending_since } = await fleetGatedStatus(jobId, 'range_pending_fleet_approval', 'range_proposed');
-    const { data, error } = await supabase
-      .from('jobs')
-      .update({
-        mechanic_id: userId,
-        status,
-        fleet_pending_since,
-        price_range_min: range.min,
-        price_range_max: range.max,
-        range_comment: range.comment,
-      })
-      .eq('id', jobId)
-      .eq('status', 'requested')
-      .eq('request_type', 'repair')
-      .is('mechanic_id', null)
-      .select('id')
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) return false;
+    const userId = requireUserId();
+    const { status, fleet_pending_since } = fleetGatedStatus(jobId, 'range_pending_fleet_approval', 'range_proposed');
+    const job = updateJob(
+      jobId,
+      { mechanic_id: userId, status, fleet_pending_since, price_range_min: range.min, price_range_max: range.max, range_comment: range.comment },
+      (j) => j.status === 'requested' && j.request_type === 'repair' && !j.mechanic_id
+    );
+    if (!job) return false;
     activeJobId = jobId;
     return true;
   }
 
-  /** §7.3 — a towing-capable mechanic claims a tow_and_repair job and
-   * submits its firm tow price atomically (no range stage). Mirrors
-   * claimJob()'s race-safe WHERE clause; the quote insert only happens
-   * once the claim itself is confirmed to have actually landed. */
   async claimAndQuoteTowJob(jobId: string, lineItems: LineItem[], total: number) {
-    const userId = await requireUserId();
-    const { status, fleet_pending_since } = await fleetGatedStatus(jobId, 'tow_pending_fleet_approval', 'quoted');
-    // ADR-12/§7.3/§7.6 — priority-1: this mechanic ALSO becomes the one
-    // who repairs, at their own shop, so the drop-off IS their shop —
-    // fetched here rather than trusted from client state, same reasoning
-    // as everywhere else in this file that reads a row fresh before
-    // writing a derived value onto another one.
-    const { data: shop } = await supabase.from('mechanic_profiles').select('shop_address, shop_lat, shop_lng').eq('id', userId).maybeSingle();
-    const { data, error } = await supabase
-      .from('jobs')
-      .update({
+    const userId = requireUserId();
+    const { status, fleet_pending_since } = fleetGatedStatus(jobId, 'tow_pending_fleet_approval', 'quoted');
+    // Priority-1: this mechanic also repairs at their own shop, so the
+    // drop-off is that shop.
+    const shop = this.profile();
+    const job = updateJob(
+      jobId,
+      {
         mechanic_id: userId,
         status,
         fleet_pending_since,
         dropoff_address: shop?.shop_address ?? null,
         dropoff_lat: shop?.shop_lat ?? null,
         dropoff_lng: shop?.shop_lng ?? null,
-      })
-      .eq('id', jobId)
-      .eq('status', 'requested')
-      .eq('request_type', 'tow_and_repair')
-      .is('mechanic_id', null)
-      .select('id')
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) return false;
-    const { error: quoteErr } = await supabase
-      .from('quotes')
-      .insert({ job_id: jobId, mechanic_id: userId, line_items: lineItems, total, status: 'pending' });
-    if (quoteErr) throw quoteErr;
+      },
+      (j) => j.status === 'requested' && j.request_type === 'tow_and_repair' && !j.mechanic_id
+    );
+    if (!job) return false;
+    insertQuote({ job_id: jobId, mechanic_id: userId, towing_company_id: null, line_items: lineItems, total, status: 'pending' });
     activeJobId = jobId;
     return true;
   }
 
-  /** ADR-12/§7.3 priority-2 — mirrors claimJob()'s race-safe shape exactly,
-   * just against the fallback pool (released_to_towing_companies = true,
-   * meaning "priority-1 exhausted, open to a sight-unseen quote" per
-   * migration 0020's repurposing of that flag). */
   async claimRemoteEstimate(jobId: string, range: PriceRange) {
-    const userId = await requireUserId();
-    const { status, fleet_pending_since } = await fleetGatedStatus(jobId, 'range_pending_fleet_approval', 'range_proposed');
-    const { data, error } = await supabase
-      .from('jobs')
-      .update({
-        mechanic_id: userId,
-        status,
-        fleet_pending_since,
-        price_range_min: range.min,
-        price_range_max: range.max,
-        range_comment: range.comment,
-      })
-      .eq('id', jobId)
-      .eq('status', 'requested')
-      .eq('request_type', 'tow_and_repair')
-      .eq('released_to_towing_companies', true)
-      .is('mechanic_id', null)
-      .select('id')
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) return false;
+    const userId = requireUserId();
+    const { status, fleet_pending_since } = fleetGatedStatus(jobId, 'range_pending_fleet_approval', 'range_proposed');
+    const job = updateJob(
+      jobId,
+      { mechanic_id: userId, status, fleet_pending_since, price_range_min: range.min, price_range_max: range.max, range_comment: range.comment },
+      (j) => j.status === 'requested' && j.request_type === 'tow_and_repair' && j.released_to_towing_companies && !j.mechanic_id
+    );
+    if (!job) return false;
     activeJobId = jobId;
     return true;
   }
 
-  /** ADR-12/§7.2 fallback — mirrors claimAndQuoteTowJob()'s shape against
-   * tow_only + released_to_towing_mechanics instead of tow_and_repair. */
   async claimAndQuoteFallbackTow(jobId: string, lineItems: LineItem[], total: number) {
-    const userId = await requireUserId();
-    const { status, fleet_pending_since } = await fleetGatedStatus(jobId, 'tow_pending_fleet_approval', 'quoted');
-    const { data, error } = await supabase
-      .from('jobs')
-      .update({ mechanic_id: userId, status, fleet_pending_since })
-      .eq('id', jobId)
-      .eq('status', 'requested')
-      .eq('request_type', 'tow_only')
-      .eq('released_to_towing_mechanics', true)
-      .is('towing_company_id', null)
-      .is('mechanic_id', null)
-      .select('id')
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) return false;
-    const { error: quoteErr } = await supabase
-      .from('quotes')
-      .insert({ job_id: jobId, mechanic_id: userId, line_items: lineItems, total, status: 'pending' });
-    if (quoteErr) throw quoteErr;
+    const userId = requireUserId();
+    const { status, fleet_pending_since } = fleetGatedStatus(jobId, 'tow_pending_fleet_approval', 'quoted');
+    const job = updateJob(
+      jobId,
+      { mechanic_id: userId, status, fleet_pending_since },
+      (j) => j.status === 'requested' && j.request_type === 'tow_only' && j.released_to_towing_mechanics && !j.towing_company_id && !j.mechanic_id
+    );
+    if (!job) return false;
+    insertQuote({ job_id: jobId, mechanic_id: userId, towing_company_id: null, line_items: lineItems, total, status: 'pending' });
     activeJobId = jobId;
     return true;
   }
@@ -1030,47 +778,43 @@ class SupabaseMechanicRepository implements MechanicRepository {
   }
 
   async advanceToEnRoute() {
-    if (!activeJobId) return;
-    const { error } = await supabase.from('jobs').update({ status: 'mechanic_en_route' }).eq('id', activeJobId);
-    if (error) throw error;
+    if (activeJobId) updateJob(activeJobId, { status: 'mechanic_en_route' });
   }
 
   async beginOnSiteAssessment() {
-    if (!activeJobId) return;
-    const { error } = await supabase.from('jobs').update({ status: 'on_site_assessment' }).eq('id', activeJobId);
-    if (error) throw error;
+    if (activeJobId) updateJob(activeJobId, { status: 'on_site_assessment' });
   }
 
   async setRepairLocation(location: RepairLocation, tow?: { partner: string; fee: number }) {
     if (!activeJobId) return;
-    const { error } = await supabase
-      .from('jobs')
-      .update({
-        repair_location: location,
-        status: 'on_site_assessment',
-        tow_partner: tow?.partner ?? null,
-        tow_fee: tow?.fee ?? null,
-      })
-      .eq('id', activeJobId);
-    if (error) throw error;
+    updateJob(activeJobId, { repair_location: location, status: 'on_site_assessment', tow_partner: tow?.partner ?? null, tow_fee: tow?.fee ?? null });
   }
 
+  /** In-memory version of migration 0022's release_to_shop_handoff. */
   async releaseToShopHandoff(notes: string) {
     if (!activeJobId) return;
-    const { error } = await supabase.rpc('release_to_shop_handoff', { job_id: activeJobId, notes });
-    if (error) throw error;
+    const userId = requireUserId();
+    updateJob(
+      activeJobId,
+      {
+        status: 'requested',
+        mechanic_id: null,
+        request_type: 'tow_and_repair',
+        released_to_towing_companies: true,
+        handoff_mechanic_id: userId,
+        handoff_notes: notes,
+      },
+      (j) => j.status === 'on_site_assessment' && j.mechanic_id === userId
+    );
     activeJobId = null;
   }
 
   async submitQuote(lineItems: LineItem[], total: number) {
     if (!activeJobId) return;
-    const userId = await requireUserId();
-    // ADR-12/§7.4 — if this repair started with a different mechanic's
-    // on-site handoff, their travel fee + diagnostic-handoff cut land as
-    // extra, visible line items on the SAME quote (the driver's bill),
-    // not a separate payout of their own — real charging still waits on
-    // Stripe like everything else here, but the itemization is real now.
-    const job = await fetchJob(activeJobId);
+    const userId = requireUserId();
+    // ADR-12/§7.4 — a handed-off job carries the original mechanic's
+    // travel fee + diagnostic cut as visible lines on the same quote.
+    const job = findJob(activeJobId);
     let finalLineItems = lineItems;
     let finalTotal = total;
     if (job?.handoff_mechanic_id) {
@@ -1078,52 +822,30 @@ class SupabaseMechanicRepository implements MechanicRepository {
       finalLineItems = [...lineItems, { key: 'handoffTravel', amount: handoffTravelFee }, { key: 'handoffDiagnostic', amount: diagnosticCut }];
       finalTotal = total + handoffTravelFee + diagnosticCut;
     }
-    const { error: insertErr } = await supabase
-      .from('quotes')
-      .insert({ job_id: activeJobId, mechanic_id: userId, line_items: finalLineItems, total: finalTotal, status: 'pending' });
-    if (insertErr) throw insertErr;
-    // §9/§13 — the old `fleetApprovalThreshold` stub is gone: a
-    // fleet-sponsored job always routes to the fleet manager now,
-    // regardless of the quote's size, not just above a dollar amount.
-    const { status, fleet_pending_since } = await fleetGatedStatus(activeJobId, 'fleet_approval_pending', 'quoted');
-    const { error: jobErr } = await supabase.from('jobs').update({ status, fleet_pending_since }).eq('id', activeJobId);
-    if (jobErr) throw jobErr;
+    insertQuote({ job_id: activeJobId, mechanic_id: userId, towing_company_id: null, line_items: finalLineItems, total: finalTotal, status: 'pending' });
+    const { status, fleet_pending_since } = fleetGatedStatus(activeJobId, 'fleet_approval_pending', 'quoted');
+    updateJob(activeJobId, { status, fleet_pending_since });
   }
 
   async getSubmittedQuoteTotal() {
     if (!activeJobId) return null;
-    const { data, error } = await supabase
-      .from('quotes')
-      .select('total')
-      .eq('job_id', activeJobId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error) throw error;
-    return data?.total ?? null;
+    return latestQuote(activeJobId)?.total ?? null;
   }
 
   async advanceToRepairing() {
-    if (!activeJobId) return;
-    const { error } = await supabase.from('jobs').update({ status: 'repairing' }).eq('id', activeJobId);
-    if (error) throw error;
+    if (activeJobId) updateJob(activeJobId, { status: 'repairing' });
   }
 
   async completeJob() {
     if (!activeJobId) return;
-    const { error } = await supabase.from('jobs').update({ status: 'completed' }).eq('id', activeJobId);
-    if (error) throw error;
-    // §7.3/§7.5/ADR-12 — either this mechanic tow'd a tow_and_repair job
-    // themselves (priority-1, a new separately-priced repair job is
-    // auto-created) or this WAS that auto-created tow, delivering a truck
-    // to a sight-unseen mechanic's shop (priority-2 fallback, that
-    // existing repair job just advances) — see the helper's own comment.
-    await advanceLinkedJobsAfterCompletion(activeJobId);
+    updateJob(activeJobId, { status: 'completed' });
+    advanceLinkedJobsAfterCompletion(activeJobId);
     activeJobId = null;
   }
 }
 
-export const mechanicRepository: MechanicRepository = new SupabaseMechanicRepository();
+export const mechanicRepository: MechanicRepository = new DemoMechanicRepository();
+
 
 // ============================================================
 // Towing company — §7's new first-class role. Deliberately smaller than
@@ -1158,61 +880,41 @@ export interface TowingCompanyRepository {
   completeJob(): Promise<void>;
 }
 
-class SupabaseTowingCompanyRepository implements TowingCompanyRepository {
+class DemoTowingCompanyRepository implements TowingCompanyRepository {
+  private profile() {
+    const userId = requireUserId();
+    return db.towing_company_profiles.find((t) => t.id === userId) ?? null;
+  }
+
   async getAvailability() {
-    const userId = await requireUserId();
-    const { data, error } = await supabase
-      .from('towing_company_profiles')
-      .select('availability')
-      .eq('id', userId)
-      .maybeSingle();
-    if (error) throw error;
-    return data?.availability ?? false;
+    return this.profile()?.availability ?? false;
   }
 
   async setAvailability(available: boolean) {
-    const userId = await requireUserId();
-    const { error } = await supabase.from('towing_company_profiles').update({ availability: available }).eq('id', userId);
-    if (error) throw error;
+    const tp = this.profile();
+    if (tp) tp.availability = available;
   }
 
   async listOpenTowPool(): Promise<OpenPoolJob[]> {
-    const { data, error } = await supabase
-      .from('jobs')
-      .select('id, category, subcategory, description, blocking_traffic, lat, lng, created_at, request_type, mobility, released_to_towing_companies, released_to_towing_mechanics')
-      .eq('status', 'requested')
-      .is('towing_company_id', null)
-      .order('created_at', { ascending: true });
-    if (error) throw error;
-    return data ?? [];
+    return db.jobs
+      .filter((j) => j.status === 'requested' && j.request_type === 'tow_only' && !j.towing_company_id && !j.mechanic_id)
+      .map(OPEN_POOL_FIELDS);
   }
 
   async getPreviewJob(jobId: string) {
-    return fetchJob(jobId);
+    return findJob(jobId);
   }
 
   async claimAndQuoteJob(jobId: string, lineItems: LineItem[], total: number) {
-    const userId = await requireUserId();
-    const { status, fleet_pending_since } = await fleetGatedStatus(jobId, 'tow_pending_fleet_approval', 'quoted');
-    // ADR-12 (migration 0020) — narrowed to tow_only. A towing company
-    // never receives a tow_and_repair job directly anymore; it only ever
-    // gets the truck via an auto-created tow_only child job (§7.3's
-    // priority-2 fallback), which is a tow_only row like any other.
-    const { data, error } = await supabase
-      .from('jobs')
-      .update({ towing_company_id: userId, status, fleet_pending_since })
-      .eq('id', jobId)
-      .eq('status', 'requested')
-      .eq('request_type', 'tow_only')
-      .is('towing_company_id', null)
-      .select('id')
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) return false;
-    const { error: quoteErr } = await supabase
-      .from('quotes')
-      .insert({ job_id: jobId, towing_company_id: userId, line_items: lineItems, total, status: 'pending' });
-    if (quoteErr) throw quoteErr;
+    const userId = requireUserId();
+    const { status, fleet_pending_since } = fleetGatedStatus(jobId, 'tow_pending_fleet_approval', 'quoted');
+    const job = updateJob(
+      jobId,
+      { towing_company_id: userId, status, fleet_pending_since },
+      (j) => j.status === 'requested' && j.request_type === 'tow_only' && !j.towing_company_id
+    );
+    if (!job) return false;
+    insertQuote({ job_id: jobId, mechanic_id: null, towing_company_id: userId, line_items: lineItems, total, status: 'pending' });
     activeJobId = jobId;
     return true;
   }
@@ -1224,40 +926,20 @@ class SupabaseTowingCompanyRepository implements TowingCompanyRepository {
 
   async getSubmittedQuoteTotal() {
     if (!activeJobId) return null;
-    const { data, error } = await supabase
-      .from('quotes')
-      .select('total')
-      .eq('job_id', activeJobId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error) throw error;
-    return data?.total ?? null;
+    return latestQuote(activeJobId)?.total ?? null;
   }
 
-  /** §20's tow-job status walk reuses 'repairing' to mean "in transport" —
-   * there's no separate status for it (deliberately, per
-   * docs/callusta-complete-job-workflow.md §19's "reuse existing structures"
-   * principle: a distinct value here would only matter if something
-   * needed to tell a tow-in-progress apart from a repair-in-progress by
-   * status alone, and nothing does — request_type already does that). */
+  /** §20's tow-job status walk reuses 'repairing' to mean "in transport". */
   async advanceToTransporting() {
-    if (!activeJobId) return;
-    const { error } = await supabase.from('jobs').update({ status: 'repairing' }).eq('id', activeJobId);
-    if (error) throw error;
+    if (activeJobId) updateJob(activeJobId, { status: 'repairing' });
   }
 
   async completeJob() {
     if (!activeJobId) return;
-    const { error } = await supabase.from('jobs').update({ status: 'completed' }).eq('id', activeJobId);
-    if (error) throw error;
-    // §7.2/§7.3/ADR-12 — a no-op for a plain tow_only job (§7.2: nothing
-    // else happens after transport). For the priority-2 fallback's
-    // auto-created tow, this advances the waiting repair job instead of
-    // creating a new one — see the helper's own comment.
-    await advanceLinkedJobsAfterCompletion(activeJobId);
+    updateJob(activeJobId, { status: 'completed' });
+    advanceLinkedJobsAfterCompletion(activeJobId);
     activeJobId = null;
   }
 }
 
-export const towingCompanyRepository: TowingCompanyRepository = new SupabaseTowingCompanyRepository();
+export const towingCompanyRepository: TowingCompanyRepository = new DemoTowingCompanyRepository();

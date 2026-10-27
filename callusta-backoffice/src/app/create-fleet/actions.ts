@@ -1,28 +1,39 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { db, newId } from "@/lib/demo/db";
+import { getProfile } from "@/lib/auth/profile";
 
-// The heavy lifting (creating the fleets row + promoting the caller to
-// fleet_manager, atomically) lives in the create_fleet_self_serve() DB
-// function (migration 0023) — this is just the form glue. RLS/the
-// function's own checks are the real authorization layer, not this action.
+// In-memory version of migration 0023's create_fleet_self_serve(): creates
+// the fleet and promotes the caller to its fleet_manager in one step.
 export async function createFleet(_prevState: { error: string | null }, formData: FormData) {
-  const supabase = await createClient();
+  const profile = await getProfile();
+  const row = db.profiles.find((p) => p.id === profile?.id);
+  if (!row) return { error: "Oturum açılmamış." };
+  if (row.fleet_id) return { error: "Bu hesap zaten bir filoya bağlı." };
 
-  const mcDot = String(formData.get("mc_dot_number") ?? "").trim();
-
-  const { error } = await supabase.rpc("create_fleet_self_serve", {
-    p_fleet_name: String(formData.get("name") ?? "").trim(),
-    p_mc_dot_number: mcDot || null,
-    p_billing_contact_name: String(formData.get("billing_contact_name") ?? "").trim(),
-    p_billing_contact_email: String(formData.get("billing_contact_email") ?? "").trim(),
-    p_payment_method_id: String(formData.get("payment_method_id") ?? ""),
-  });
-
-  if (error) {
-    return { error: error.message };
+  const name = String(formData.get("name") ?? "").trim();
+  const billingName = String(formData.get("billing_contact_name") ?? "").trim();
+  const billingEmail = String(formData.get("billing_contact_email") ?? "").trim();
+  const paymentMethodId = String(formData.get("payment_method_id") ?? "");
+  if (!name || !billingName || !billingEmail || !paymentMethodId) {
+    return { error: "Lütfen tüm zorunlu alanları doldurun." };
   }
+
+  const fleetId = newId("fleet");
+  db.fleets.push({
+    id: fleetId,
+    name,
+    tax_number: String(formData.get("tax_number") ?? "").trim() || null,
+    billing_contact_name: billingName,
+    billing_contact_email: billingEmail,
+    payment_method_id: paymentMethodId,
+    approval_threshold: 5000,
+    net_terms_days: 30,
+    status: "pending",
+  });
+  row.role = "fleet_manager";
+  row.fleet_id = fleetId;
 
   redirect("/fleet");
 }

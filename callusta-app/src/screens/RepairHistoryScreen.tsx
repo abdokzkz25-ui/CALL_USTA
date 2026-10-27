@@ -6,6 +6,7 @@ import { Star } from '../components/Icon';
 import { colors } from '../theme';
 import { driverRepairHistory } from '../data/fixtures';
 import { useI18n } from '../i18n';
+import { formatTRY } from '../lib/money';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RepairHistory'>;
 
@@ -30,7 +31,7 @@ export default function RepairHistoryScreen({ navigation }: Props) {
             <Text style={styles.muted}>{t('repairHistory.totalRepairs')}</Text>
           </Card>
           <Card style={styles.statCard}>
-            <Text style={styles.statValue}>${totalSpent}</Text>
+            <Text style={styles.statValue}>{formatTRY(totalSpent)}</Text>
             <Text style={styles.muted}>{t('repairHistory.totalSpent')}</Text>
           </Card>
         </View>
@@ -52,7 +53,7 @@ export default function RepairHistoryScreen({ navigation }: Props) {
                 <Text style={[styles.issue, { textAlign }]}>{t(`repairHistory.job.${r.id}`)}</Text>
                 <View style={[styles.rowBottom, isRTL && styles.rowReverse]}>
                   <Text style={styles.muted}>{r.date} · {t(methodI18nKey[r.method])}</Text>
-                  <Text style={styles.total}>${r.total}</Text>
+                  <Text style={styles.total}>{formatTRY(r.total)}</Text>
                 </View>
               </View>
             ))}
