@@ -2,6 +2,10 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import type { RouteId } from "@/lib/demo/routes";
+import type { FleetDict } from "./fleet-i18n";
+
+export type MapText = Omit<FleetDict["map"], "privacy">;
 
 export type TruckView = {
   id: string;
@@ -10,28 +14,34 @@ export type TruckView = {
   lat: number;
   lng: number;
   place: string;
-  label: string; // Turkish status label
+  state: "moving" | "stopped" | "breakdown" | "stale";
+  label: string; // translated status label
   color: string; // marker / dot colour
-  ago: string; // "3 dk önce"
+  ago: string; // "3 dk önce" / "3 min ago"
   stale: boolean;
   job: string | null;
+  model: string | null;
+  route: RouteId | null; // set for moving trucks: the 3D map animates them along it
+  progress: number | null;
+  dir: 1 | -1;
 };
 
-// Leaflet touches `window` on import — client only.
-const LeafletMap = dynamic(() => import("./LeafletMap"), {
+// MapLibre needs WebGL / `window` — client only.
+// The loading state can't take props, so it's a language-neutral ellipsis.
+const TruckMap3D = dynamic(() => import("./TruckMap3D"), {
   ssr: false,
-  loading: () => <div className="grid h-full min-h-80 place-items-center text-sm text-muted">Harita yükleniyor…</div>,
+  loading: () => <div className="grid h-full min-h-80 place-items-center text-sm text-muted">…</div>,
 });
 
-export default function FleetLive({ trucks }: { trucks: TruckView[] }) {
+export default function FleetLive({ trucks, text }: { trucks: TruckView[]; text: MapText }) {
   const [focusId, setFocusId] = useState<string | null>(null);
 
   return (
-    <div className="card grid overflow-hidden lg:grid-cols-[1fr_320px]">
-      <div className="relative z-0 h-80 border-b border-panel-line sm:h-[440px] lg:h-[480px] lg:border-r lg:border-b-0">
-        <LeafletMap trucks={trucks} focusId={focusId} />
+    <div className="card grid overflow-hidden rounded-2xl shadow-[0_30px_60px_-35px_rgba(32,29,24,0.5)] lg:grid-cols-[1fr_340px]">
+      <div className="relative z-0 h-80 border-b border-panel-line sm:h-[520px] lg:h-[600px] lg:border-r lg:border-b-0">
+        <TruckMap3D trucks={trucks} focusId={focusId} text={text} />
       </div>
-      <ul className="max-h-[480px] divide-y divide-panel-line overflow-y-auto">
+      <ul className="max-h-[420px] divide-y lg:max-h-[600px] divide-panel-line overflow-y-auto">
         {trucks.map((t) => (
           <li key={t.id}>
             <button
@@ -47,7 +57,7 @@ export default function FleetLive({ trucks }: { trucks: TruckView[] }) {
                 </span>
                 <span className="block truncate text-sm">{t.driver}</span>
                 <span className={`block text-xs ${t.stale ? "font-semibold text-red-700" : "text-muted"}`}>
-                  {t.stale ? "⚠ " : ""}son konum {t.ago} · {t.place}
+                  {t.stale ? "⚠ " : ""}{text.lastSeen} {t.ago} · {t.place}
                 </span>
                 {t.job && <span className="mt-0.5 block truncate text-xs text-ink/80">{t.job}</span>}
               </span>

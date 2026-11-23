@@ -53,7 +53,7 @@ function beep() {
   }
 }
 
-export default function EscalationAlert() {
+export default function EscalationAlert({ text }: { text: { one: string; many: string } }) {
   const [escalatedCount, setEscalatedCount] = useState(0);
   const seenRef = useRef<Set<string>>(new Set());
 
@@ -81,9 +81,7 @@ export default function EscalationAlert() {
 
   return (
     <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-      {escalatedCount === 1
-        ? "1 talep uzun süredir bekliyor — şoför tekrar hatırlattı."
-        : `${escalatedCount} talep uzun süredir bekliyor — şoförler tekrar hatırlattı.`}
+      {escalatedCount === 1 ? text.one : text.many.replace("{n}", String(escalatedCount))}
     </div>
   );
 }

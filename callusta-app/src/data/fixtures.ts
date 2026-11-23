@@ -142,6 +142,9 @@ export type CurrentRequest = {
   // requestType (tow_and_repair derives its drop-off from the assigned
   // mechanic's shop instead, §7.3).
   dropoffAddress: string;
+  // From an applied Yol Asistanı draft; undefined when not used.
+  descriptionTr?: string;
+  safetyFlags?: string[];
 };
 export const currentRequest: CurrentRequest = {
   mobility: 'moves',
@@ -172,6 +175,8 @@ export function resetCurrentRequest() {
   currentRequest.videoUri = null;
   currentRequest.videoMimeType = undefined;
   currentRequest.dropoffAddress = '';
+  currentRequest.descriptionTr = undefined;
+  currentRequest.safetyFlags = undefined;
 }
 
 export type ChatMessage = { from: 'me' | 'them'; text: string; translatedFrom?: string };

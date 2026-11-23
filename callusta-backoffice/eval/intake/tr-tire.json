@@ -1,0 +1,2 @@
+{ "text": "Gebze gişelerden sonra sağ şeritte kaldım, lastik patladı, arkadan duman yok", "language": "tr",
+  "expected": { "category": "tire", "canMove": "unknown", "serviceType": "repair", "safetyFlags": [] } }

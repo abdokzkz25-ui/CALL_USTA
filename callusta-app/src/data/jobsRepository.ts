@@ -56,6 +56,10 @@ export type JobRow = {
   category: IssueCategoryId | null;
   subcategory: string | null;
   description: string | null;
+  // Yol Asistanı (agents spec §5.1): Turkish summary for the usta + safety
+  // flags. Optional — absent on every job made without the assistant.
+  description_tr?: string | null;
+  safety_flags?: string[];
   photos: string[];
   videos: string[];
   blocking_traffic: boolean;
@@ -391,6 +395,8 @@ class DemoJobsRepository implements JobsRepository {
       category: isTow ? null : currentRequest.categoryId,
       subcategory: isTow ? null : currentRequest.subissueId,
       description: currentRequest.description || null,
+      description_tr: currentRequest.descriptionTr ?? null,
+      safety_flags: currentRequest.safetyFlags ?? [],
       blocking_traffic: currentRequest.blockingTraffic,
       mobility: currentRequest.mobility,
       request_type: currentRequest.requestType,

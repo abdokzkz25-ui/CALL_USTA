@@ -1,6 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { signOut } from "@/lib/auth/sign-out";
+import { LanguageSwitcher } from "@/app/LanguageSwitcher";
+import type { Lang } from "@/app/landing-i18n";
+import { FLEET_DICT } from "@/app/fleet/fleet-i18n";
+import { AUTH_DICT } from "@/app/auth-i18n";
 
 /** The Usta Çağır mark: location pin (ink) + truck cab + orange wrench tip,
  * green ring = "help is here". Same artwork as public/brand/usta-cagir-mark.svg
@@ -66,8 +70,9 @@ export function Logo({ size = 36, dark = false, tagline }: { size?: number; dark
   );
 }
 
-/** Header for signed-in pages: logo, context (fleet name / user), sign out. */
-export function AppHeader({ title, user }: { title?: string; user?: string | null }) {
+/** Header for signed-in pages: logo, context (fleet name / user), language, sign out. */
+export function AppHeader({ title, user, lang = "tr", next }: { title?: string; user?: string | null; lang?: Lang; next?: string }) {
+  const t = FLEET_DICT[lang];
   return (
     <header className="sticky top-0 z-[1100] border-b border-panel-line bg-paper/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -79,9 +84,10 @@ export function AppHeader({ title, user }: { title?: string; user?: string | nul
         </div>
         <div className="flex items-center gap-3 text-sm text-muted">
           {user && <span className="hidden max-w-48 truncate sm:block">{user}</span>}
+          {next && <LanguageSwitcher lang={lang} label={t.language} next={next} />}
           <form action={signOut}>
             <button type="submit" className="rounded-lg border border-line px-3 py-1.5 font-medium text-ink transition hover:bg-panel">
-              Çıkış yap
+              {t.signOut}
             </button>
           </form>
         </div>
@@ -90,39 +96,44 @@ export function AppHeader({ title, user }: { title?: string; user?: string | nul
   );
 }
 
-/** Split layout for login / signup / forgot-password / no-access: a calm form
- * on paper, and (lg+) the roadside photo with a floating approval card. */
-export function AuthShell({ children }: { children: React.ReactNode }) {
+/** Split layout for login / forgot-password / no-access: a calm form
+ * on paper, and (lg+) the roadside photo with a floating approval card.
+ * `next` = this page's path, so the language switch returns here. */
+export function AuthShell({ children, lang, next }: { children: React.ReactNode; lang: Lang; next: string }) {
+  const t = AUTH_DICT[lang].shell;
   return (
-    <main className="grid min-h-screen bg-paper lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+    <main lang={lang} className="grid min-h-screen bg-paper lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div className="flex flex-col px-5 py-6 sm:px-10">
-        <Logo size={44} tagline="Filo paneli" />
+        <div className="flex items-start justify-between gap-3">
+          <Logo size={44} tagline={t.tagline} />
+          <LanguageSwitcher lang={lang} label={AUTH_DICT[lang].language} next={next} />
+        </div>
         <div className="auth-in mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">{children}</div>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-          <Link href="/" className="hover:text-ink">← Ana sayfa</Link>
-          <Link href="/kvkk" className="hover:text-ink">KVKK Aydınlatma Metni</Link>
+          <Link href="/" className="hover:text-ink">{t.home}</Link>
+          <Link href="/kvkk" className="hover:text-ink">{t.kvkk}</Link>
         </p>
       </div>
 
       <aside className="relative hidden overflow-hidden bg-[#16130f] lg:block" aria-hidden>
-        <Image src="/images/roadside.png" alt="" fill priority sizes="55vw" className="auth-photo object-cover object-[65%_50%]" />
+        <Image src="/images/roadside.webp" alt="" fill priority sizes="55vw" className="auth-photo object-cover object-[65%_50%]" />
         <div className="absolute inset-0 bg-linear-to-t from-[#16130f] via-[#16130f]/40 to-[#16130f]/10" />
         <div className="auth-card absolute top-16 right-12 w-64 rounded-2xl bg-white/95 p-4 text-ink shadow-2xl">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-muted">Onayınızı bekleyen</span>
-            <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent-dark">2 iş</span>
+            <span className="text-xs font-semibold text-muted">{t.cardPending}</span>
+            <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent-dark">{t.cardJobs}</span>
           </div>
-          <div className="mt-2 text-sm font-semibold">Elektrik · <span className="font-mono">34 ABC 123</span></div>
+          <div className="mt-2 text-sm font-semibold">{t.cardCategory} · <span className="font-mono">34 ABC 123</span></div>
           <div className="text-xl font-extrabold tracking-tight">₺5.000 – ₺8.500</div>
-          <div className="text-[11px] text-muted">KDV dahil</div>
-          <div className="mt-3 rounded-lg bg-accent py-1.5 text-center text-sm font-semibold text-white">Onayla</div>
+          <div className="text-[11px] text-muted">{t.vat}</div>
+          <div className="mt-3 rounded-lg bg-accent py-1.5 text-center text-sm font-semibold text-white">{t.approve}</div>
         </div>
         <div className="absolute inset-x-0 bottom-0 p-12 text-white">
           <p className="max-w-md text-3xl leading-tight font-extrabold tracking-tight">
-            Hiçbir iş <span className="text-accent">onayınız olmadan</span> ilerlemez.
+            {t.headline1}<span className="text-accent">{t.headlineAccent}</span>{t.headline2}
           </p>
           <ul className="mt-5 space-y-2 text-sm text-white/80">
-            {["Usta yola çıkmadan önce KDV dahil fiyat", "Tır, kategori ve usta bazında harcama", "Her onay kayıtlı: kim, ne zaman, ne kadar"].map((x) => (
+            {t.points.map((x) => (
               <li key={x} className="flex items-center gap-2">
                 <span className="grid size-5 place-items-center rounded-full bg-signal text-[11px] font-bold">✓</span>
                 {x}

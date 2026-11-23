@@ -1,20 +1,23 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
+import Svg, { Path } from 'react-native-svg';
 import MapView, { Marker, MapPressEvent, MarkerDragStartEndEvent } from 'react-native-maps';
 import { RootStackParamList } from '../navigation/types';
-import { Screen } from '../components/ui';
-import { Breathe, Bump, Ripple, Rise, usePressScale } from '../components/Motion';
-import { Pin, Siren, Camera, Mic, Check, Gear, Clock } from '../components/Icon';
-import { colors, radii } from '../theme';
+import { Button, Screen, LangButton, Segmented } from '../components/ui';
+import { Rise } from '../components/Motion';
+import { Pin, Siren, Camera, Check, Gear, Clock } from '../components/Icon';
+import { colors, fonts, radii, shadow } from '../theme';
 import { currentRequest, RequestMobility, RequestType, Coord, driverCoord, driverPin, driverPinLabel, setDriverPin } from '../data/fixtures';
 import { getFix, reverseGeocodeLabel } from '../lib/location';
 import { issueCategoryIds, subissueIdsByCategory, IssueCategoryId } from '../data/issues';
 import { jobsRepository } from '../data/jobsRepository';
 import { notify } from '../components/Toast';
 import { useI18n } from '../i18n';
+import { IntakeAssistant } from '../components/IntakeAssistant';
+import { agentsEnabled, mergeDraft, type IntakeDraft } from '../lib/agentsClient';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
@@ -25,6 +28,21 @@ const hhmm = (ms: number) => {
   const d = new Date(ms);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+
+// A distinct outline for each diagnosis tile, in the Sol 24px icon grid.
+const categoryPaths: Record<IssueCategoryId, string> = {
+  electrical: 'M13 2 4 14h7l-1 8 10-13h-7l1-7Z',
+  engine: 'M3 9h3l3-3h7v3h3l2 3v6H6l-3-3V9Zm7-6h5M12 3v3M1 11v5M7 18v3m10-3v3',
+  brakes: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM3 4 1 8m20-4 2 4',
+  tire: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM12 2v5m0 10v5M2 12h5m10 0h5',
+  diesel: 'M4 21V4h10v17M4 9h10M2 21h14m-2-10h3v6a2 2 0 0 0 4 0V8l-3-3m1 3h2',
+  transmission: 'M6 3v18M18 3v9H6m6 0v9M4 3h4m2 18h4m2-18h4M4 21h4',
+  trailer: 'M2 5h17v12H2V5Zm1 12v2m16-10h3v10h-3M5 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm11 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+  reefer: 'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 10l4-1-1-4m12 14-1-4 4-1M6 19l1-4-4-1m18-4-4-1 1-4',
+};
+function CategoryIcon({ category, selected }: { category: IssueCategoryId; selected: boolean }) {
+  return <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={selected ? colors.accent : colors.ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><Path d={categoryPaths[category]} /></Svg>;
+}
 
 function AttachButton({
   label, uri, isVideo, onPick,
@@ -75,7 +93,22 @@ export default function HomeScreen({ navigation }: Props) {
   const [videoMimeType, setVideoMimeType] = useState<string | undefined>(undefined);
   const [blockingTraffic, setBlockingTraffic] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const sosPress = usePressScale(0.94);
+  // Last applied Yol Asistanı draft — its Turkish summary + flags go to the usta.
+  const [agentDraft, setAgentDraft] = useState<IntakeDraft | null>(null);
+  const applyDraft = (d: IntakeDraft) => {
+    const m = mergeDraft({ description, selected, subissue, blockingTraffic, mobility, requestType }, d);
+    setDescription(m.description);
+    setSelected(m.selected);
+    setSubissue(m.subissue);
+    setBlockingTraffic(m.blockingTraffic);
+    setMobility(m.mobility);
+    setRequestType(m.requestType);
+    setDetailsOpen(true);
+    setAgentDraft(d);
+  };
+  const { height } = useWindowDimensions();
+  const [stageHeight, setStageHeight] = useState(height);
+  const sheetTop = Math.min(260, stageHeight * 0.30);
   // driverPin lives in fixtures (read by Matching/Tracking/requestHelp);
   // this just re-renders when it changes, and every 30 s for staleness.
   const [, rerender] = useReducer((x: number) => x + 1, 0);
@@ -162,6 +195,7 @@ export default function HomeScreen({ navigation }: Props) {
 
   const selectCategory = (c: IssueCategoryId) => {
     setSelected((s) => (s === c ? null : c));
+    setAgentDraft(null); // driver edited by hand: usta sees their words (review I-4)
     setSubissue(null);
   };
 
@@ -206,11 +240,14 @@ export default function HomeScreen({ navigation }: Props) {
     currentRequest.videoUri = videoUri;
     currentRequest.videoMimeType = videoMimeType;
     currentRequest.dropoffAddress = requestType === 'tow_only' ? dropoffAddress.trim() : '';
+    currentRequest.descriptionTr = agentDraft?.descriptionTr || undefined;
+    currentRequest.safetyFlags = agentDraft?.safetyFlags.length ? agentDraft.safetyFlags : undefined;
     setSubmitting(true);
     try {
       // requestHelp() uploads any attached photo/video to Storage and
       // writes the real paths onto the job row (jobs.photos/videos).
       await jobsRepository.requestHelp();
+      setAgentDraft(null);
       navigation.navigate('Matching');
     } catch {
       notify(t('auth.genericError'));
@@ -221,246 +258,211 @@ export default function HomeScreen({ navigation }: Props) {
 
   return (
     <Screen navigation={navigation}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Rise style={[styles.brand, isRTL && styles.rowReverse]}>
-          <View style={{ flex: 1, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-            <Pressable style={styles.gearBtn} onPress={() => navigation.navigate('RepairHistory')} hitSlop={10}>
-              <Clock size={18} color={colors.muted} />
-            </Pressable>
-          </View>
-          <View style={{ alignItems: 'center' }}>
-            <Text style={styles.wordmark}>{t('home.wordmark')}</Text>
-            <Text style={styles.tag}>{t('home.tag')}</Text>
-          </View>
-          <View style={{ flex: 1, alignItems: isRTL ? 'flex-start' : 'flex-end' }}>
-            <Pressable style={styles.gearBtn} onPress={() => navigation.navigate('Settings', { role: 'driver' })} hitSlop={10}>
-              <Gear size={18} color={colors.muted} />
-            </Pressable>
-          </View>
-        </Rise>
-
-        <Rise i={1} style={styles.mapWrap}>
+      <KeyboardAvoidingView style={styles.stage} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} onLayout={(e) => setStageHeight(e.nativeEvent.layout.height)}>
+        <View style={StyleSheet.absoluteFill}>
           <MapView
             ref={mapRef}
             style={StyleSheet.absoluteFill}
             initialRegion={{ ...driverCoord, latitudeDelta: pinNeeded ? 0.08 : 0.01, longitudeDelta: pinNeeded ? 0.08 : 0.01 }}
+            mapPadding={{ top: 64, right: 16, bottom: Math.max(0, stageHeight - sheetTop), left: 16 }}
             onPress={movePin}
           >
             <Marker coordinate={{ ...driverCoord }} title={t('home.pinTitle')} draggable onDragEnd={movePin} pinColor="#2a6df5" />
           </MapView>
-        </Rise>
-        <Rise i={2}>
-          <Pressable style={[styles.locbox, isRTL && styles.rowReverse]} onPress={locate} disabled={locating}>
-            <View style={styles.locDot}>
-              <Ripple size={34} count={1} duration={2000} scaleTo={1.7} borderWidth={2} />
-              <Pin size={18} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.locTitle}>{pinNeeded ? t('home.locDragHint') : driverPinLabel()}</Text>
-              <Text style={[styles.locSub, (pinNeeded || stale || lowAccuracy) && styles.locWarn]}>{locStatus}</Text>
-            </View>
-            <Text style={styles.locAction}>{t('home.locUseGps')}</Text>
-          </Pressable>
-        </Rise>
-
-        <Rise i={3}>
-          <Text style={styles.sectionLabel}>{t('home.mobilityQuestion')}</Text>
-          <View style={[styles.chips, { marginBottom: 4 }]}>
-            <Pressable style={[styles.pill, mobility === 'moves' && styles.pillSelected]} onPress={() => selectMobility('moves')}>
-              <Text style={[styles.pillText, mobility === 'moves' && styles.pillTextSelected]}>{t('home.mobilityMoves')}</Text>
-            </Pressable>
-            <Pressable style={[styles.pill, mobility === 'immobile' && styles.pillSelected]} onPress={() => selectMobility('immobile')}>
-              <Text style={[styles.pillText, mobility === 'immobile' && styles.pillTextSelected]}>{t('home.mobilityImmobile')}</Text>
-            </Pressable>
-          </View>
-        </Rise>
-
-        {mobility === 'immobile' && (
-          <Rise y={-8}>
-            <Text style={styles.subSectionLabel}>{t('home.towChoiceLabel')}</Text>
-            <View style={styles.chips}>
-              <Pressable
-                style={[styles.subPill, requestType === 'tow_only' && styles.subPillSelected]}
-                onPress={() => setRequestType('tow_only')}
-              >
-                <Text style={[styles.subPillText, requestType === 'tow_only' && styles.subPillTextSelected]}>{t('home.towOnlyLabel')}</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.subPill, requestType === 'tow_and_repair' && styles.subPillSelected]}
-                onPress={() => setRequestType('tow_and_repair')}
-              >
-                <Text style={[styles.subPillText, requestType === 'tow_and_repair' && styles.subPillTextSelected]}>{t('home.towAndRepairLabel')}</Text>
-              </Pressable>
-            </View>
-            {requestType === 'tow_only' && (
-              <View style={{ marginTop: 10 }}>
-                <Text style={styles.subSectionLabel}>{t('home.towDropoffLabel')}</Text>
-                <TextInput
-                  style={styles.dropoffInput}
-                  value={dropoffAddress}
-                  onChangeText={setDropoffAddress}
-                  placeholder={t('home.towDropoffPlaceholder')}
-                  placeholderTextColor={colors.line}
-                />
-              </View>
-            )}
-          </Rise>
-        )}
-
-        <Rise i={4} style={styles.sosWrap}>
-          <Ripple size={220} />
-          <Breathe>
-            <Animated.View style={sosPress.style}>
-              <Pressable
-                style={[styles.sos, pinNeeded && { opacity: 0.7 }]}
-                onPress={submitRequest}
-                onPressIn={sosPress.onPressIn}
-                onPressOut={sosPress.onPressOut}
-                disabled={submitting}
-              >
-                <Siren />
-                <Text style={styles.sosLabel}>{t('home.sosLabel')}</Text>
-                <Text style={styles.sosSub}>
-                  {mobility === 'immobile'
-                    ? t(requestType === 'tow_only' ? 'home.sosSubTowOnly' : 'home.sosSubTowAndRepair')
-                    : selected
-                      ? t('home.sosSubSelected', { category: t(`category.${selected}`) })
-                      : t('home.sosSubDefault')}
-                </Text>
-              </Pressable>
-            </Animated.View>
-          </Breathe>
-        </Rise>
-        <Rise i={5}><Text style={styles.centerNote}>{t('home.centerNote')}</Text></Rise>
-
-        <View style={[styles.row, isRTL && styles.rowReverse]}>
-          <Pressable style={styles.iconBox} onPress={() => setDetailsOpen((o) => !o)}>
-            <Camera />
-          </Pressable>
-          <Pressable style={styles.iconBox}>
-            <Mic />
-          </Pressable>
         </View>
-
-        {mobility === 'moves' && (
-          <>
-            <Rise i={6}>
-              <Text style={styles.sectionLabel}>{t('home.sectionLabel')}</Text>
-              <View style={styles.chips}>
-                {issueCategoryIds.map((c) => (
-                  <Bump key={c} trigger={selected === c}>
-                    <Pressable
-                      style={[styles.pill, selected === c && styles.pillSelected]}
-                      onPress={() => selectCategory(c)}
-                    >
-                      <Text style={[styles.pillText, selected === c && styles.pillTextSelected]}>{t(`category.${c}`)}</Text>
-                    </Pressable>
-                  </Bump>
-                ))}
-              </View>
+        <View style={[styles.controls, isRTL && styles.rowReverse]}>
+          <Pressable style={styles.gearBtn} accessibilityRole="button" accessibilityLabel={t('settings.title')} onPress={() => navigation.navigate('Settings', { role: 'driver' })}>
+            <Gear size={22} />
+          </Pressable>
+          <View style={{ flex: 1 }} />
+          <Pressable style={styles.gearBtn} accessibilityRole="button" accessibilityLabel={t('repairHistory.title')} onPress={() => navigation.navigate('RepairHistory')}>
+            <Clock size={22} />
+          </Pressable>
+          <LangButton />
+        </View>
+        <View style={[styles.sheet, { top: sheetTop }]}>
+          <View style={styles.grab} />
+          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+            <Rise i={2}>
+              <Pressable style={[styles.locbox, isRTL && styles.rowReverse]} onPress={locate} disabled={locating}>
+                <View style={styles.locDot}>
+                  <Pin size={18} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.locTitle, { textAlign: isRTL ? 'right' : 'left' }]}>{pinNeeded ? t('home.locDragHint') : driverPinLabel()}</Text>
+                  <Text style={[styles.locSub, { textAlign: isRTL ? 'right' : 'left' }, (pinNeeded || stale || lowAccuracy) && styles.locWarn]}>{locStatus}</Text>
+                </View>
+                <Text style={styles.locAction}>{t('home.locUseGps')}</Text>
+              </Pressable>
             </Rise>
 
-            {selected && (
-              <Rise key={selected} y={-8}>
-                <Text style={styles.subSectionLabel}>{t('home.subSectionLabel')}</Text>
-                <View style={styles.chips}>
+            <Rise i={3}>
+              <Text style={[styles.sectionLabel, { textAlign: isRTL ? 'right' : 'left' }]}>{t('home.mobilityQuestion')}</Text>
+              <Segmented value={mobility} onChange={selectMobility} options={[
+                { value: 'moves', label: t('home.mobilityMoves') },
+                { value: 'immobile', label: t('home.mobilityImmobile') },
+              ]} />
+            </Rise>
+
+            {mobility === 'immobile' && (
+              <Rise y={-8}>
+                <Text style={[styles.subSectionLabel, { textAlign: isRTL ? 'right' : 'left' }]}>{t('home.towChoiceLabel')}</Text>
+                <View style={[styles.chips, isRTL && styles.rowReverse]}>
                   <Pressable
-                    style={[styles.subPill, subissue === null && styles.subPillSelected]}
-                    onPress={() => setSubissue(null)}
+                    style={[styles.subPill, requestType === 'tow_only' && styles.subPillSelected]}
+                    onPress={() => setRequestType('tow_only')}
                   >
-                    <Text style={[styles.subPillText, subissue === null && styles.subPillTextSelected]}>{t('issue.notSure')}</Text>
+                    <Text style={[styles.subPillText, requestType === 'tow_only' && styles.subPillTextSelected]}>{t('home.towOnlyLabel')}</Text>
                   </Pressable>
-                  {subissueIdsByCategory[selected].map((s) => (
-                    <Pressable
-                      key={s}
-                      style={[styles.subPill, subissue === s && styles.subPillSelected]}
-                      onPress={() => setSubissue((cur) => (cur === s ? null : s))}
-                    >
-                      <Text style={[styles.subPillText, subissue === s && styles.subPillTextSelected]}>{t(`issue.${selected}.${s}`)}</Text>
-                    </Pressable>
-                  ))}
+                  <Pressable
+                    style={[styles.subPill, requestType === 'tow_and_repair' && styles.subPillSelected]}
+                    onPress={() => setRequestType('tow_and_repair')}
+                  >
+                    <Text style={[styles.subPillText, requestType === 'tow_and_repair' && styles.subPillTextSelected]}>{t('home.towAndRepairLabel')}</Text>
+                  </Pressable>
+                </View>
+                {requestType === 'tow_only' && (
+                  <View style={{ marginTop: 10 }}>
+                    <Text style={styles.subSectionLabel}>{t('home.towDropoffLabel')}</Text>
+                    <TextInput
+                      style={[styles.dropoffInput, { textAlign: isRTL ? 'right' : 'left' }]}
+                      value={dropoffAddress}
+                      onChangeText={setDropoffAddress}
+                      placeholder={t('home.towDropoffPlaceholder')}
+                      placeholderTextColor={colors.line}
+                    />
+                  </View>
+                )}
+              </Rise>
+            )}
+
+            {mobility === 'moves' && (
+              <>
+                <Rise i={6}>
+                  <Text style={styles.sectionLabel}>{t('home.sectionLabel')}</Text>
+                  <View style={[styles.categories, isRTL && styles.rowReverse]}>
+                    {issueCategoryIds.map((c) => (
+                        <Pressable
+                          key={c}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: selected === c }}
+                          style={[styles.category, selected === c && styles.pillSelected]}
+                          onPress={() => selectCategory(c)}
+                        >
+                          <CategoryIcon category={c} selected={selected === c} />
+                          <Text style={[styles.pillText, selected === c && styles.pillTextSelected]}>{t(`category.${c}`)}</Text>
+                        </Pressable>
+                    ))}
+                  </View>
+                </Rise>
+
+                {selected && (
+                  <Rise key={selected} y={-8}>
+                    <Text style={styles.subSectionLabel}>{t('home.subSectionLabel')}</Text>
+                    <View style={styles.chips}>
+                      <Pressable
+                        style={[styles.subPill, subissue === null && styles.subPillSelected]}
+                        onPress={() => setSubissue(null)}
+                      >
+                        <Text style={[styles.subPillText, subissue === null && styles.subPillTextSelected]}>{t('issue.notSure')}</Text>
+                      </Pressable>
+                      {subissueIdsByCategory[selected].map((s) => (
+                        <Pressable
+                          key={s}
+                          style={[styles.subPill, subissue === s && styles.subPillSelected]}
+                          onPress={() => { setSubissue((cur) => (cur === s ? null : s)); setAgentDraft(null); }}
+                        >
+                          <Text style={[styles.subPillText, subissue === s && styles.subPillTextSelected]}>{t(`issue.${selected}.${s}`)}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </Rise>
+                )}
+              </>
+            )}
+
+            {agentsEnabled() && <IntakeAssistant onApply={applyDraft} />}
+
+            <Pressable style={styles.detailsToggle} accessibilityRole="button" accessibilityState={{ expanded: detailsOpen }} onPress={() => setDetailsOpen((o) => !o)}>
+              <Text style={styles.link}>{detailsOpen ? t('home.hideDetailsLink') : t('home.addDetailsLink')}</Text>
+            </Pressable>
+
+            {detailsOpen && (
+              <Rise y={-8} style={styles.detailsCard}>
+                <Text style={styles.label}>{t('home.whatHappened')}</Text>
+                <TextInput
+                  style={[styles.textArea, { textAlign: isRTL ? 'right' : 'left' }]}
+                  value={description}
+                  onChangeText={(v) => { setDescription(v); setAgentDraft(null); }}
+                  placeholder={t('home.descriptionPlaceholder')}
+                  placeholderTextColor={colors.line}
+                  multiline
+                  numberOfLines={3}
+                />
+
+                <View style={[styles.attachRow, isRTL && styles.rowReverse]}>
+                  <AttachButton label={photoUri ? t('home.photoAttached') : t('home.addPhoto')} uri={photoUri} onPick={pickPhoto} />
+                  <AttachButton label={videoUri ? t('home.videoAttached') : t('home.addVideo')} uri={videoUri} isVideo onPick={pickVideo} />
+                </View>
+
+                <View style={[styles.switchRow, isRTL && styles.rowReverse]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>{t('home.blockingTraffic')}</Text>
+                    <Text style={styles.mutedTiny}>{t('home.blockingTrafficNote')}</Text>
+                  </View>
+                  <Switch
+                    value={blockingTraffic}
+                    onValueChange={setBlockingTraffic}
+                    trackColor={{ false: colors.line, true: colors.accent }}
+                    thumbColor="#fff"
+                  />
                 </View>
               </Rise>
             )}
-          </>
-        )}
 
-        <Pressable onPress={() => setDetailsOpen((o) => !o)}>
-          <Text style={styles.link}>{detailsOpen ? t('home.hideDetailsLink') : t('home.addDetailsLink')}</Text>
-        </Pressable>
-
-        {detailsOpen && (
-          <Rise y={-8} style={styles.detailsCard}>
-            <Text style={styles.label}>{t('home.whatHappened')}</Text>
-            <TextInput
-              style={[styles.textArea, { textAlign: isRTL ? 'right' : 'left' }]}
-              value={description}
-              onChangeText={setDescription}
-              placeholder={t('home.descriptionPlaceholder')}
-              placeholderTextColor={colors.line}
-              multiline
-              numberOfLines={3}
-            />
-
-            <View style={[styles.attachRow, isRTL && styles.rowReverse]}>
-              <AttachButton label={photoUri ? t('home.photoAttached') : t('home.addPhoto')} uri={photoUri} onPick={pickPhoto} />
-              <AttachButton label={videoUri ? t('home.videoAttached') : t('home.addVideo')} uri={videoUri} isVideo onPick={pickVideo} />
-            </View>
-
-            <View style={[styles.switchRow, isRTL && styles.rowReverse]}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>{t('home.blockingTraffic')}</Text>
-                <Text style={styles.mutedTiny}>{t('home.blockingTrafficNote')}</Text>
-              </View>
-              <Switch
-                value={blockingTraffic}
-                onValueChange={setBlockingTraffic}
-                trackColor={{ false: colors.line, true: colors.accent }}
-                thumbColor="#fff"
-              />
-            </View>
-          </Rise>
-        )}
-
-        <Text style={styles.link}>{t('home.scheduleInstead')}</Text>
-      </ScrollView>
+          </ScrollView>
+          <View style={styles.footer}>
+            <Text style={styles.summary}>
+              {mobility === 'immobile'
+                ? t(requestType === 'tow_only' ? 'home.sosSubTowOnly' : 'home.sosSubTowAndRepair')
+                : selected ? t('home.sosSubSelected', { category: t(`category.${selected}`) }) : t('home.sosSubDefault')}
+            </Text>
+            <Button label={t('home.sosLabel')} size="lg" block loading={submitting} onPress={submitRequest} icon={<Siren size={22} />} />
+            <Text style={styles.centerNote}>{t('home.centerNote')}</Text>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 20, paddingBottom: 40, gap: 16 },
-  brand: { alignItems: 'center', gap: 2, paddingTop: 24, paddingBottom: 8, flexDirection: 'row' },
+  stage: { flex: 1, backgroundColor: colors.canvas },
+  controls: { position: 'absolute', top: 12, left: 16, right: 16, flexDirection: 'row', gap: 8, alignItems: 'center' },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.paper, borderTopLeftRadius: 26, borderTopRightRadius: 26, ...shadow.float },
+  grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line, marginTop: 10, marginBottom: 14 },
+  scroll: { paddingHorizontal: 16, paddingBottom: 20, gap: 16 },
+  footer: { paddingHorizontal: 16, paddingVertical: 12, gap: 8, borderTopWidth: 1, borderTopColor: colors.panelLine },
+  summary: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.ink, textAlign: 'center' },
+  categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  category: { flexBasis: '22%', flexGrow: 1, minHeight: 84, padding: 6, borderRadius: 14, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelLine, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  detailsToggle: { minHeight: 44, justifyContent: 'center', borderRadius: 12, backgroundColor: colors.panel },
   rowReverse: { flexDirection: 'row-reverse' },
-  gearBtn: { padding: 6 },
-  wordmark: { fontSize: 22, fontWeight: '700', letterSpacing: 1, color: colors.ink },
-  tag: { fontSize: 14, color: colors.accentDark },
-  locbox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderWidth: 2, borderColor: colors.line, borderStyle: 'dashed', borderRadius: radii.md, backgroundColor: '#fff' },
+  gearBtn: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', ...shadow.float },
+  locbox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderWidth: 1, borderColor: colors.panelLine, borderRadius: radii.md, backgroundColor: '#fff' },
   locTitle: { fontWeight: '600', color: colors.ink },
   locSub: { color: colors.muted, fontSize: 12 },
   locWarn: { color: colors.accentDark, fontWeight: '600' },
   locAction: { fontSize: 12, fontWeight: '700', color: colors.accentDark },
-  mapWrap: { height: 180, borderRadius: radii.lg, borderWidth: 2, borderColor: colors.panelLine, overflow: 'hidden' },
-  sosWrap: { width: 220, height: 220, alignSelf: 'center', marginVertical: 8 },
-  sos: {
-    width: 220, height: 220, borderRadius: 110, backgroundColor: colors.accent,
-    borderWidth: 3, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center',
-    gap: 8,
-  },
   locDot: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center' },
-  sosLabel: { color: '#fff', fontWeight: '700', fontSize: 17, letterSpacing: 0.5 },
-  sosSub: { color: '#fff', fontSize: 11, textAlign: 'center', paddingHorizontal: 24, opacity: 0.9 },
   centerNote: { textAlign: 'center', fontSize: 12, color: colors.muted },
-  row: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
-  iconBox: { width: 44, height: 44, borderRadius: 12, borderWidth: 2.5, borderColor: colors.line, borderStyle: 'dashed', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  sectionLabel: { fontStyle: 'italic', color: colors.muted, fontSize: 14, marginBottom: 8 },
+  sectionLabel: { fontFamily: fonts.displayBold, color: colors.ink, fontSize: 19, marginBottom: 8 },
   subSectionLabel: { color: colors.muted, fontSize: 12, marginBottom: 8, marginTop: -6 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-  pill: { borderWidth: 2, borderColor: colors.ink, borderRadius: radii.pill, paddingVertical: 8, paddingHorizontal: 14 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pillSelected: { backgroundColor: colors.ink },
-  pillText: { fontSize: 13, fontWeight: '600', color: colors.ink },
+  pillText: { fontSize: 12, fontFamily: fonts.bodySemi, color: colors.ink, textAlign: 'center' },
   pillTextSelected: { color: '#fff' },
-  subPill: { borderWidth: 1.5, borderColor: colors.panelLine, borderRadius: radii.pill, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: colors.panel },
+  subPill: { minHeight: 44, justifyContent: 'center', borderWidth: 1.5, borderColor: colors.panelLine, borderRadius: radii.pill, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: colors.panel },
   subPillSelected: { borderColor: colors.accentDark, backgroundColor: colors.accent },
   subPillText: { fontSize: 12, fontWeight: '600', color: colors.ink },
   subPillTextSelected: { color: '#fff' },

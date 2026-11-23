@@ -4,3 +4,4 @@
 # AI agent config (kept local)
 CLAUDE.md
 .claude/
+.superpowers/

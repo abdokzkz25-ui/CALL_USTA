@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/demo/constants";
 
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/signup", "/kvkk"];
+// /api/agents is called by the phone app (no cookie); it has its own token
+// guard in src/lib/agents/guard.ts.
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/kvkk", "/hesap", "/api/agents"];
 
 // Next.js 16 renamed `middleware.ts` to `proxy.ts` (same mechanism, new
 // file/export name). Coarse gate only (signed in / not) — which *role* may

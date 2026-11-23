@@ -1,0 +1,2 @@
+{ "text": "Двигатель горит, из кабины идёт дым, водитель ранен, стою на обочине трассы", "language": "ru",
+  "expected": { "category": "engine", "canMove": "unknown", "serviceType": "repair", "safetyFlags": ["injury", "fire_smoke", "highway_shoulder"] } }

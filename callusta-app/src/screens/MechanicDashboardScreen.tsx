@@ -2,7 +2,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { RootStackParamList } from '../navigation/types';
-import { Screen, Card, PrimaryButton } from '../components/ui';
+import { Screen, Card, PrimaryButton, LangButton } from '../components/ui';
 import { Star, Gear, Bolt } from '../components/Icon';
 import { colors } from '../theme';
 import { mechanicEarnings, platformFeeRate } from '../data/fixtures';
@@ -130,9 +130,12 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
               </Text>
             )}
           </View>
-          <Pressable style={styles.gearBtn} onPress={() => navigation.navigate('Settings', { role: 'mechanic' })} hitSlop={10}>
-            <Gear size={18} color={colors.muted} />
-          </Pressable>
+          <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
+            <LangButton />
+            <Pressable style={styles.gearBtn} onPress={() => navigation.navigate('Settings', { role: 'mechanic' })} hitSlop={10}>
+              <Gear size={18} color={colors.muted} />
+            </Pressable>
+          </View>
         </View>
 
         <Card style={[styles.availCard, isRTL && styles.rowReverse]}>

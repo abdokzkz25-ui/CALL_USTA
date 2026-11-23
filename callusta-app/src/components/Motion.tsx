@@ -13,6 +13,7 @@ export const ease = Easing.bezier(0.22, 1, 0.36, 1);
 let reduceMotion = false;
 AccessibilityInfo.isReduceMotionEnabled().then((v) => { reduceMotion = v; });
 AccessibilityInfo.addEventListener('reduceMotionChanged', (v) => { reduceMotion = v; });
+export const isReduceMotion = () => reduceMotion;
 
 /** Starts `anim` on mount (unless reduce motion is on) and stops it on unmount. */
 function useRun(make: () => Animated.CompositeAnimation, deps: unknown[] = []) {

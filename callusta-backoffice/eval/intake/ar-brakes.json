@@ -1,0 +1,2 @@
+{ "text": "الفرامل لا تعمل جيدا، هناك تسرب هواء، أنا قرب إسطنبول", "language": "ar",
+  "expected": { "category": "brakes", "canMove": "unknown", "serviceType": "repair", "safetyFlags": [] } }

@@ -5,7 +5,7 @@ import { RootStackParamList } from '../navigation/types';
 import { Screen, Card, PrimaryButton, OutlineButton } from '../components/ui';
 import { Bolt, Pin, Check } from '../components/Icon';
 import { Rise } from '../components/Motion';
-import { colors, radii } from '../theme';
+import { colors, fonts, radii } from '../theme';
 import { towPartner, towFeeDefault, repairDurationMin, quoteTotal } from '../data/fixtures';
 import { describeIssue } from '../data/issues';
 import { mechanicRepository, getPreviewJobId, getJobMediaUrls, JobRow } from '../data/jobsRepository';
@@ -106,7 +106,7 @@ export default function MechanicJobScreen({ navigation }: Props) {
   }, []);
 
   const issue = job
-    ? describeIssue(t, job.category, job.subcategory, job.description ?? '')
+    ? describeIssue(t, job.category, job.subcategory, job.description_tr || job.description || '')
     : { summary: t('issue.notSure'), note: '' };
 
   // ADR-12/§7.3 — this tow_and_repair job already exhausted priority-1
@@ -294,6 +294,13 @@ export default function MechanicJobScreen({ navigation }: Props) {
             <View style={[styles.row, isRTL && styles.rowReverse, { marginTop: 10 }]}>
               <Pin size={18} />
               <Text style={styles.muted}>⚠ {t('towingJob.blockingTraffic')}</Text>
+            </View>
+          )}
+          {!!job?.safety_flags?.length && (
+            <View style={[styles.row, isRTL && styles.rowReverse, { marginTop: 10, flexWrap: 'wrap' }]}>
+              {job.safety_flags.map((f) => (
+                <Text key={f} style={styles.flagChip}>⚠ {t(`agent.flag.${f}`)}</Text>
+              ))}
             </View>
           )}
           {(photoUrl || hasVideo) && (
@@ -552,6 +559,7 @@ const styles = StyleSheet.create({
   handoffNotesBox: { gap: 4, padding: 10, borderRadius: radii.md, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelLine },
   handoffNotesLabel: { fontSize: 11, fontWeight: '700', color: colors.ink },
   quoteNote: { fontStyle: 'italic', color: colors.muted, marginTop: 10 },
+  flagChip: { backgroundColor: colors.danger, color: '#fff', fontFamily: fonts.bodySemi, fontSize: 12, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden' },
   thumb: { width: 60, height: 60, borderRadius: 10, borderWidth: 2, borderColor: colors.line, borderStyle: 'dashed', backgroundColor: '#fff' },
   thumbPlaceholder: { alignItems: 'center', justifyContent: 'center', gap: 2 },
   mutedTiny: { color: colors.muted, fontSize: 9, textAlign: 'center' },

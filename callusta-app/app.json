@@ -47,7 +47,14 @@
         }
       ],
       "expo-sharing",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Usta Çağır, arızanı sesle anlatabilmen için mikrofonuna erişmek ister. Ses kaydı saklanmaz."
+        }
+      ]
     ]
   }
 }

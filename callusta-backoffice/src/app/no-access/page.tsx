@@ -1,16 +1,16 @@
 import { AuthShell, AuthTitle } from "@/components/ui";
 import { signOut } from "@/lib/auth/sign-out";
+import { getLang } from "../get-lang";
+import { AUTH_DICT } from "../auth-i18n";
 
-export default function NoAccessPage() {
+export default async function NoAccessPage() {
+  const lang = await getLang();
+  const t = AUTH_DICT[lang].noAccess;
   return (
-    <AuthShell>
-      <AuthTitle title="Bu hesap filo paneli için değil">
-        Şoför ve usta hesapları burada değil, Usta Çağır uygulamasında kullanılır. Destek ve yönetici
-        hesapları için de burada henüz bir sayfa yok — o portal ayrı bir uygulama olarak yeniden
-        hazırlanıyor. Filo yöneticisiyseniz ve bir hata olduğunu düşünüyorsanız yöneticiyle iletişime geçin.
-      </AuthTitle>
+    <AuthShell lang={lang} next="/no-access">
+      <AuthTitle title={t.title}>{t.sub}</AuthTitle>
       <form action={signOut}>
-        <button type="submit" className="btn-ghost w-full py-3">Çıkış yap</button>
+        <button type="submit" className="btn-ghost w-full py-3">{t.signOut}</button>
       </form>
     </AuthShell>
   );

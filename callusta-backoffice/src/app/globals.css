@@ -52,7 +52,7 @@ body {
   .auth-in, .auth-photo, .auth-card { animation: none; }
 }
 
-/* Shared form controls (login, signup, create-fleet). */
+/* Shared form controls (login, account request). */
 @layer components {
   .field {
     @apply mt-1.5 block w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink transition outline-none hover:border-muted focus:border-accent focus:ring-4 focus:ring-accent/15;
@@ -67,3 +67,14 @@ body {
     @apply rounded-xl border border-panel-line bg-white;
   }
 }
+
+/* Fleet 3D map truck markers (TruckMap3D). --c = state colour, --rot = heading
+   relative to the screen; only the arrow turns so the plate stays readable. */
+.truck-pin { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; }
+.truck-pin__dot { width: 16px; height: 16px; border-radius: 999px; background: var(--c); border: 3px solid #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); }
+.truck-pin__arrow { position: absolute; inset: 0; transform: rotate(var(--rot, 0deg)); }
+.truck-pin__arrow::before { content: ""; position: absolute; left: 50%; top: -3px; margin-left: -5px; border: 5px solid transparent; border-bottom: 8px solid var(--c); }
+.truck-pin:not([style*="--rot"]) .truck-pin__arrow { display: none; }
+.truck-pin__plate { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 1px 6px; border-radius: 4px; background: #201d18; color: #fff; font: 700 10px/1.5 var(--font-mono); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+.truck-pin:hover .truck-pin__plate, .truck-pin:focus-visible .truck-pin__plate { opacity: 1; }
+.truck-pin:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 999px; }

@@ -1,13 +1,12 @@
 "use client";
 
-import { useRef } from "react";
-import s from "./landing.module.css";
-import type { LandingCopy } from "./landing-i18n";
+import { useRef, type CSSProperties, type PointerEvent } from "react";
+import s from "./home.module.css";
 
-// The hero's 3D "corridor": a tilted map of the pilot strip (Tuzla → İzmit)
-// with the TEM and D-100, a truck calling for help near Dilovası and a green
-// usta van driving to it. The pointer nudges the tilt; scrolling flattens it
-// (landing.module.css). Purely decorative — the copy beside it says it all.
+// Decorative 3D "corridor": a calmly tilted map of the pilot strip (Tuzla →
+// İzmit) with the TEM and D-100, a truck needing help near Dilovası and a green
+// usta van driving to it. The mouse nudges the tilt by ±3°. Fully static under
+// prefers-reduced-motion (home.module.css). The copy beside it says it all.
 const CITIES = [
   { name: "Tuzla", x: 62, y: 250 },
   { name: "Gebze", x: 210, y: 214 },
@@ -22,10 +21,10 @@ const BOXES = [
   { x: 92, y: 140, w: 36, d: 24, h: 18 },
 ];
 
-export function Hero3D({ t, cards = true }: { t: LandingCopy["scene"]; cards?: boolean }) {
+export function Hero3D() {
   const ref = useRef<HTMLDivElement>(null);
 
-  const onMove = (e: React.PointerEvent) => {
+  const onMove = (e: PointerEvent) => {
     const el = ref.current;
     if (!el || e.pointerType !== "mouse") return;
     const r = el.getBoundingClientRect();
@@ -41,14 +40,14 @@ export function Hero3D({ t, cards = true }: { t: LandingCopy["scene"]; cards?: b
     <div className={s.sceneWrap} onPointerMove={onMove} onPointerLeave={reset} aria-hidden>
       <div className={s.scene} ref={ref}>
         <div className={s.plane}>
-          <svg className={s.map} viewBox="0 0 600 440" width="600" height="440">
+          <svg className={s.cmap} viewBox="0 0 600 440" width="600" height="440">
             <defs>
-              <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+              <pattern id="corridor-grid" width="30" height="30" patternUnits="userSpaceOnUse">
                 <path d="M30 0H0V30" fill="none" stroke="rgb(255 255 255 / .05)" />
               </pattern>
             </defs>
             <rect width="600" height="440" rx="22" fill="#2b261f" />
-            <rect width="600" height="440" rx="22" fill="url(#grid)" />
+            <rect width="600" height="440" rx="22" fill="url(#corridor-grid)" />
             {/* Marmara / İzmit Körfezi */}
             <path d="M0 300 C90 290 160 300 240 286 S360 270 420 292 S540 300 600 284 V440 H0Z" fill="#1c3540" />
             <path d="M0 300 C90 290 160 300 240 286 S360 270 420 292 S540 300 600 284" fill="none" stroke="#2f5566" strokeWidth="2" />
@@ -62,18 +61,18 @@ export function Hero3D({ t, cards = true }: { t: LandingCopy["scene"]; cards?: b
             <path d="M212 236 C216 200 222 180 230 160" fill="none" stroke="#4a4235" strokeWidth="7" strokeLinecap="round" />
             {/* Route the van takes */}
             <path className={s.route} d="M215 236 C 250 232, 290 234, 326 240" fill="none" stroke="#1f9d63" strokeWidth="4" strokeLinecap="round" />
-            <text x="22" y="122" fill="rgb(255 255 255 / .35)" fontSize="11" fontWeight="700" fontFamily="var(--font-sans)">TEM · O-4</text>
-            <text x="22" y="276" fill="rgb(255 255 255 / .35)" fontSize="11" fontWeight="700" fontFamily="var(--font-sans)">D-100</text>
+            <text x="22" y="122" fill="rgb(255 255 255 / .45)" fontSize="11" fontWeight="700" fontFamily="var(--font-sans)">TEM · O-4</text>
+            <text x="22" y="276" fill="rgb(255 255 255 / .45)" fontSize="11" fontWeight="700" fontFamily="var(--font-sans)">D-100</text>
             {CITIES.map((c) => (
               <circle key={c.name} cx={c.x} cy={c.y + 22} r="4" fill="#faf8f3" opacity=".8" />
             ))}
           </svg>
 
           {BOXES.map((b, i) => (
-            <div key={i} className={s.box} style={{ left: b.x, top: b.y, "--w": `${b.w}px`, "--d": `${b.d}px`, "--h": `${b.h}px` } as React.CSSProperties}>
-              <i className={s.top} />
-              <i className={s.front} />
-              <i className={s.side} />
+            <div key={i} className={s.box} style={{ left: b.x, top: b.y, "--w": `${b.w}px`, "--d": `${b.d}px`, "--h": `${b.h}px` } as CSSProperties}>
+              <i className={s.boxTop} />
+              <i className={s.boxFront} />
+              <i className={s.boxSide} />
             </div>
           ))}
 
@@ -85,8 +84,6 @@ export function Hero3D({ t, cards = true }: { t: LandingCopy["scene"]; cards?: b
 
           {/* Broken-down truck near Dilovası */}
           <div className={s.anchor} style={{ left: 356, top: 246 }}>
-            <span className={s.pulse} />
-            <span className={`${s.pulse} ${s.b}`} />
             <div className={s.billboard}>
               <div className={`${s.pin} ${s.pinAlert}`}>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3L2 21h20z" /><path d="M12 10v4M12 17.5h.01" /></svg>
@@ -107,30 +104,6 @@ export function Hero3D({ t, cards = true }: { t: LandingCopy["scene"]; cards?: b
             </div>
           </div>
         </div>
-
-        {/* Floating cards */}
-        {cards && (<>
-        <div className={`${s.float} w-60 p-4`} style={{ right: -24, top: -6 }}>
-          <div className="flex items-center gap-2 text-xs font-semibold text-signal-dark">
-            <span className={s.live} /> {t.onTheWay}
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="font-bold">Mehmet Usta</span>
-            <span className="text-2xl font-extrabold tracking-tight">12 {t.min}</span>
-          </div>
-          <div className="mt-0.5 font-mono text-xs text-muted">34 ABC 107 · D-100, Dilovası</div>
-          <div className={`${s.bar} mt-3`}><i /></div>
-        </div>
-        <div className={`${s.float} ${s.b} w-64 p-4`} style={{ left: 40, bottom: -6 }}>
-          <div className="text-xs font-semibold text-muted">{t.rangeTitle}</div>
-          <div className="mt-1 text-xl font-extrabold tracking-tight">₺5.000 – ₺8.500</div>
-          <div className="text-xs text-muted">{t.rangeSub}</div>
-          <div className="mt-3 flex gap-2">
-            <span className="flex-1 rounded-lg bg-accent py-1.5 text-center text-sm font-semibold text-white">{t.approve}</span>
-            <span className="flex-1 rounded-lg border border-line py-1.5 text-center text-sm font-semibold">{t.decline}</span>
-          </div>
-        </div>
-        </>)}
       </div>
     </div>
   );

@@ -1,11 +1,12 @@
 import { LANGS, type Lang } from "./landing-i18n";
 import { setLang } from "./lang-action";
 
-/** TR / EN toggle for the landing page — a plain form posting to a server
- * action (works without JS); the choice is kept in a cookie. */
-export function LanguageSwitcher({ lang, label }: { lang: Lang; label: string }) {
+/** TR / EN toggle — a plain form posting to a server action (works without
+ * JS); the choice is kept in a cookie. `next` = path to return to (default: landing). */
+export function LanguageSwitcher({ lang, label, next }: { lang: Lang; label: string; next?: string }) {
   return (
-    <form action={setLang} role="group" aria-label={label} className="flex rounded-lg bg-white/8 p-0.5 ring-1 ring-white/15">
+    <form action={setLang} role="group" aria-label={label} className="flex rounded-full bg-panel p-0.5">
+      {next && <input type="hidden" name="next" value={next} />}
       {LANGS.map((l) => (
         <button
           key={l.code}
@@ -14,7 +15,7 @@ export function LanguageSwitcher({ lang, label }: { lang: Lang; label: string })
           value={l.code}
           aria-pressed={lang === l.code}
           title={l.name}
-          className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition ${lang === l.code ? "bg-white text-ink" : "text-white/70 hover:text-white"}`}
+          className={`min-h-11 min-w-11 rounded-full px-2.5 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${lang === l.code ? "bg-ink text-white" : "text-ink hover:bg-white"}`}
         >
           {l.label}
         </button>

@@ -200,3 +200,25 @@ export function XClose({ size = 20, color = '#201d18', strokeWidth = 2.5 }: Prop
     </Svg>
   );
 }
+
+/** Shared mark for every Usta Çağır AI assistant (Yol Asistanı, voice-to-quote,
+ * job status): a speech bubble with a spark — "talk, and it helps". */
+export function AgentSpark({ size = 20, color = '#201d18', strokeWidth = 2 }: Props) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...base} stroke={color} strokeWidth={strokeWidth}>
+      <Path d="M20 12.5a7.5 7.5 0 01-11.1 6.6L4 20.5l1.4-4.6A7.5 7.5 0 1120 12.5z" />
+      <Path d="M12.5 8.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill={color} strokeWidth={1} />
+    </Svg>
+  );
+}
+
+/** AgentSpark on the brand-orange tile — the assistant's "avatar". */
+export function AgentBadge({ size = 32 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 32 32">
+      <Rect x={0} y={0} width={32} height={32} rx={9} fill="#d6531c" />
+      <Path d="M25 16.5a8.5 8.5 0 01-12.6 7.5L7 25.5l1.6-5.2A8.5 8.5 0 1125 16.5z" fill="none" stroke="#ffffff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M16.5 11.5l1.1 2.6 2.6 1.1-2.6 1.1-1.1 2.6-1.1-2.6-2.6-1.1 2.6-1.1z" fill="#ffffff" />
+    </Svg>
+  );
+}

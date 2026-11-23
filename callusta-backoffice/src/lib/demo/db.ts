@@ -7,6 +7,8 @@
 // apps don't share state in demo mode.
 
 import type { Role } from "@/lib/auth/profile";
+import { seedMarmaraKuzey } from "./marmaraKuzey";
+import type { RouteId } from "./routes";
 
 export type ProfileRow = {
   id: string;
@@ -76,9 +78,26 @@ export type TruckRow = {
   last_seen_at: string;
   motion: "moving" | "stopped";
   place: string;
+  model?: string;
+  // Moving trucks only: which demo road they're on, how far along (0..1)
+  // and which way, so the 3D map can animate them.
+  route?: RouteId;
+  progress?: number;
+  dir?: 1 | -1;
+};
+
+export type LeadRow = {
+  id: string;
+  type: "bireysel" | "esnaf" | "filo" | "usta";
+  name: string;
+  phone: string;
+  company: string;
+  extra: string;
+  created_at: string;
 };
 
 type Db = {
+  leads: LeadRow[];
   profiles: ProfileRow[];
   fleets: FleetRow[];
   jobs: JobRow[];
@@ -149,8 +168,11 @@ function seed(): Db {
   const DEMIR = "Demir Ağır Vasıta Servis";
   const KORFEZ = "Körfez Demo Çekici";
 
-  return {
+  const mk = seedMarmaraKuzey({ job, minutesAgo, thisMonth, lastMonth }, D);
+
+  const base: Db = {
     // All names, companies, plates and positions below are fictional demo data.
+    leads: [],
     profiles: [
       { id: "demo-manager", email: "manager@demo.callusta", password: D, role: "fleet_manager", full_name: "Ayşe Yılmaz", fleet_id: "demo-fleet" },
       driver("demo-fleet-driver", "fleet@demo.callusta", "Mehmet Kaya"),
@@ -264,9 +286,32 @@ function seed(): Db {
       { id: "pm-transfer", name: "Havale / EFT" },
     ],
   };
+  base.profiles.push(...mk.profiles);
+  base.fleets.push(mk.fleet);
+  base.trucks.push(...mk.trucks);
+  base.jobs.push(...mk.jobs);
+  base.quotes.push(...mk.quotes);
+  base.fleet_drivers.push(...mk.fleet_drivers);
+  base.fleet_invites.push(...mk.fleet_invites);
+  base.fleet_invoices.push(...mk.fleet_invoices);
+  return base;
 }
 
 // Key bumped when the seed's shape changes, so a running dev server reseeds
 // instead of serving an old-shaped object kept from before a hot reload.
-const globalForDb = globalThis as unknown as { __callustaDemoDbV2?: Db };
-export const db: Db = (globalForDb.__callustaDemoDbV2 ??= seed());
+const globalForDb = globalThis as unknown as { __callustaDemoDbV3?: Db };
+export const db: Db = (globalForDb.__callustaDemoDbV3 ??= seed());
+
+const MAX_LEADS = 5000;
+
+/** Demo-mode lead store (resets on restart). The same phone + type updates the
+ * existing lead instead of piling up duplicates; the list is capped. */
+export function addLead(fields: Omit<LeadRow, "id" | "created_at">): LeadRow {
+  const leads = (db.leads ??= []);
+  const existing = leads.find((l) => l.type === fields.type && l.phone === fields.phone);
+  if (existing) return Object.assign(existing, fields, { created_at: new Date().toISOString() });
+  const lead = { ...fields, id: newId("lead"), created_at: new Date().toISOString() };
+  leads.push(lead);
+  if (leads.length > MAX_LEADS) leads.splice(0, leads.length - MAX_LEADS);
+  return lead;
+}

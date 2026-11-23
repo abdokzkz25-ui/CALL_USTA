@@ -1,0 +1,1758 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Usta Çağır · Sol</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#201d18;--paper:#faf8f3;--line:#c9c2b3;--muted:#7a7468;
+  --accent:#d6531c;--accentDark:#a83f15;--accentInk:#ffffff;
+  --panel:#f1ede2;--panelLine:#ddd6c6;--canvas:#e9e4d8;
+  --signal:#1f9d63;--danger:#c4321f;
+  --float:0 0 0 1px rgba(32,29,24,.06),0 6px 16px -4px rgba(32,29,24,.24);
+  --display:'Archivo',system-ui,sans-serif;
+  --body:'IBM Plex Sans',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--canvas);color:var(--ink);font:400 16px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input{font:inherit;color:inherit;border:0;background:none;outline:none;width:100%}
+.ic{display:inline-grid;width:1em;height:1em;flex:none}
+.ic svg{width:100%;height:100%;display:block}
+
+/* ---------- page ---------- */
+.page-head{max-width:1440px;margin:0 auto;padding:56px 40px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:end}
+.kicker{font:600 12px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accentDark)}
+.page-head h1{font:800 48px/1.02 var(--display);letter-spacing:-.025em;margin:12px 0 16px}
+.lede{max-width:720px;color:#4a453c;font-size:17px;line-height:1.55}
+.lede b{color:var(--ink)}
+.legend{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:420px}
+.legend span{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 6px;border-radius:999px;background:var(--paper);font:500 12px var(--mono);box-shadow:inset 0 0 0 1px var(--panelLine)}
+.legend span::before{content:'';width:20px;height:20px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(32,29,24,.15)}
+.row{display:flex;flex-wrap:wrap;gap:64px 44px;justify-content:center;padding:32px 40px 72px;max-width:1500px;margin:0 auto}
+.shot{width:414px}
+.shot-cap{display:flex;gap:14px;margin-bottom:18px;min-height:168px}
+.shot-cap .n{font:600 13px/24px var(--mono);color:var(--accentDark)}
+.shot-cap h3{font:700 19px/24px var(--display);letter-spacing:-.01em}
+.shot-cap p{font-size:13.5px;color:var(--muted);line-height:1.5;margin-top:6px}
+.shot-cap .try{display:inline-block;margin-top:8px;font:600 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accentDark);background:var(--paper);padding:6px 8px;border-radius:6px}
+.mini-seg{display:inline-flex;margin-top:10px;padding:3px;border-radius:12px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--panelLine)}
+.mini-seg button{height:36px;padding:0 14px;border-radius:9px;font:600 13px var(--body);color:var(--muted)}
+.mini-seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+
+/* ---------- phone ---------- */
+.phone{width:414px;height:868px;padding:12px;border-radius:62px;background:var(--ink);box-shadow:0 40px 70px -30px rgba(32,29,24,.45),inset 0 0 0 2px #3b362e}
+.scr{position:relative;width:390px;height:844px;border-radius:50px;overflow:hidden;background:var(--paper);isolation:isolate}
+.map{position:absolute;inset:0;width:100%;height:100%;display:block;transition:filter .3s,opacity .3s}
+.sb{position:absolute;top:0;left:0;right:0;height:46px;display:flex;align-items:center;justify-content:space-between;padding:4px 30px 0 36px;font:600 15px var(--body);z-index:30;pointer-events:none}
+.sb::after{content:'';position:absolute;left:50%;top:11px;width:112px;height:32px;margin-left:-56px;background:#000;border-radius:20px}
+.sb svg{height:12px;display:block}
+.hb{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;background:var(--ink);border-radius:3px;z-index:30;pointer-events:none}
+
+.topbar{position:absolute;top:54px;left:16px;right:16px;display:flex;gap:8px;align-items:center;z-index:6}
+.spacer{flex:1}
+.fab{width:48px;height:48px;border-radius:14px;background:var(--paper);display:grid;place-items:center;box-shadow:var(--float);font-size:22px;flex:none}
+.fab.av-fab{font:700 15px var(--display)}
+.lang{height:48px;padding:0 12px;border-radius:14px;background:var(--paper);box-shadow:var(--float);display:inline-flex;align-items:center;gap:6px;font:700 14px var(--body);flex:none}
+.lang .ic{font-size:18px}.lang .ic:last-child{font-size:14px;color:var(--muted)}
+.maprow{position:absolute;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;z-index:5}
+.pill{height:40px;padding:0 14px 0 12px;border-radius:999px;background:var(--paper);box-shadow:var(--float);display:inline-flex;align-items:center;gap:8px;font:600 14px var(--body);white-space:nowrap}
+.pill .m{color:var(--muted);font-weight:500}
+.live{width:8px;height:8px;border-radius:50%;background:var(--signal);box-shadow:0 0 0 4px rgba(31,157,99,.18);flex:none;animation:live 1.8s ease-in-out infinite}
+@keyframes live{50%{box-shadow:0 0 0 7px rgba(31,157,99,.06)}}
+
+/* ---------- sheet ---------- */
+.sheet{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;background:var(--paper);border-radius:26px 26px 0 0;box-shadow:0 -1px 0 rgba(32,29,24,.06),0 -10px 30px -8px rgba(32,29,24,.22);z-index:8;transition:top .4s cubic-bezier(.2,.8,.2,1)}
+.grab{height:24px;display:grid;place-items:center;cursor:grab;flex:none}
+.grab::before{content:'';width:40px;height:5px;border-radius:3px;background:var(--line)}
+.sheet-body{flex:1;overflow-y:auto;padding:0 16px 20px;scrollbar-width:none}
+.sheet-body::-webkit-scrollbar{display:none}
+.sheet-foot{flex:none;padding:12px 16px 32px;border-top:1px solid var(--panelLine);background:var(--paper)}
+
+/* ---------- type ---------- */
+.h1{font:800 26px/1.15 var(--display);letter-spacing:-.015em}
+.h2{font:700 21px/1.2 var(--display);letter-spacing:-.01em}
+.eyebrow{font:600 12px/16px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cap{font-size:13px;line-height:18px;color:var(--muted)}
+.val{font:600 16px/22px var(--body)}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums}
+.price{font:800 34px/1.05 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ok{color:var(--signal)}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;border-radius:14px;font:600 16px/1 var(--body);white-space:nowrap;transition:transform .08s,background .15s,box-shadow .15s,color .15s;user-select:none}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn .ic{font-size:20px}
+.btn-primary{background:var(--accent);color:var(--accentInk);box-shadow:inset 0 -3px 0 var(--accentDark)}
+.btn-primary:hover:not(:disabled){background:#cc4e1a}
+.btn-primary:active:not(:disabled){box-shadow:inset 0 -1px 0 var(--accentDark)}
+.btn-dark{background:var(--ink);color:var(--paper);box-shadow:inset 0 -3px 0 #000}
+.btn-secondary{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1px var(--panelLine)}
+.btn-secondary:hover{background:#ebe6d9}
+.btn-ghost{color:var(--accentDark);padding:0 12px}
+.btn-ghost:hover{background:var(--panel)}
+.btn-danger{color:var(--danger);box-shadow:inset 0 0 0 1.5px var(--danger);background:var(--paper)}
+.btn-lg{height:60px;font-size:18px;font-weight:700;border-radius:16px;padding:0 24px}
+.btn-sm{height:44px;font-size:14px;border-radius:12px;padding:0 14px}
+.btn-sm .ic{font-size:18px}
+.btn-block{width:100%}
+.btn:disabled{background:var(--canvas);color:var(--muted);box-shadow:none;cursor:not-allowed}
+.btn-grid{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+
+/* ---------- chips / tiles ---------- */
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:44px;padding:0 14px;border-radius:12px;background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--line);font:600 14px var(--body);display:inline-flex;align-items:center;gap:6px}
+.chip .ic{font-size:18px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--paper);box-shadow:none}
+.cats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.cat{height:68px;border-radius:14px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelLine);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:600 12.5px/1.1 var(--body);text-align:center;transition:background .15s,color .15s}
+.cat .ic{font-size:24px}
+.cat:hover{background:#ebe6d9}
+.cat[aria-pressed=true]{background:var(--ink);color:var(--paper);box-shadow:none}
+.cat[aria-pressed=true] .ic{color:var(--accent)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.seg button{height:56px;border-radius:14px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelLine);font:600 15px var(--body);display:flex;align-items:center;justify-content:center;gap:8px}
+.seg button .ic{font-size:20px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper);box-shadow:none}
+.tag{height:26px;padding:0 8px;border-radius:7px;font:600 12px/1 var(--body);background:var(--panel);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.tag .ic{font-size:14px}
+.tag.dark{background:var(--ink);color:var(--paper)}
+.tag.dark .ic{color:var(--accent)}
+.tag.sig{background:rgba(31,157,99,.12);color:#146b43}
+.tag.acc{background:rgba(214,83,28,.12);color:var(--accentDark)}
+.tag.err{background:rgba(196,50,31,.1);color:var(--danger)}
+
+/* ---------- steps ---------- */
+.steps{list-style:none;margin-top:4px}
+.step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;position:relative;padding-bottom:20px}
+.step:not(:last-child)::before{content:'';position:absolute;left:13px;top:32px;bottom:4px;width:2px;background:var(--panelLine);border-radius:1px}
+.step.done:not(:last-child)::before{background:var(--signal);opacity:.5}
+.dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--display);box-shadow:inset 0 0 0 2px var(--ink);background:var(--paper)}
+.dot .ic{display:none;font-size:16px}
+.step.done .dot{background:var(--signal);color:#fff;box-shadow:none}
+.step.done .dot b{display:none}.step.done .dot .ic{display:block}
+.step.opt .dot{box-shadow:inset 0 0 0 2px var(--line);color:var(--muted)}
+.step-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tow{margin-top:10px;padding:12px;border-radius:14px;background:var(--panel)}
+.tow[hidden]{display:none}
+
+/* ---------- cards ---------- */
+.card{background:var(--paper);border-radius:18px;box-shadow:inset 0 0 0 1px var(--panelLine);padding:16px}
+.card.tint{background:var(--panel)}
+.av{width:48px;height:48px;border-radius:14px;background:var(--panel);display:grid;place-items:center;font:700 16px var(--display);box-shadow:inset 0 0 0 1px var(--panelLine);flex:none;position:relative}
+.av .badge{position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;background:var(--signal);color:#fff;display:grid;place-items:center;font-size:12px;box-shadow:0 0 0 2px var(--paper)}
+.who{display:flex;align-items:center;gap:12px}
+.who .nm{font:600 16px/22px var(--body)}
+.who .mt{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.star{color:var(--accent);font-size:14px}
+.plate{display:inline-flex;height:24px;border-radius:4px;box-shadow:inset 0 0 0 1.5px var(--ink);font:600 13px var(--mono);overflow:hidden;background:#fff;vertical-align:middle}
+.plate b{background:var(--ink);color:var(--paper);font:700 9px var(--body);padding:0 4px;display:grid;place-items:center}
+.plate span{padding:0 7px;display:grid;place-items:center}
+.tile{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-size:24px;flex:none;background:var(--panel)}
+.tile.dark{background:var(--ink);color:var(--accent)}
+.prog{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:4px}
+.prog span{height:4px;border-radius:2px;background:var(--panelLine)}
+.prog span.on{background:var(--ink)}
+.prog span.now{background:var(--accent);position:relative;overflow:hidden}
+.prog-l{display:flex;justify-content:space-between;margin-top:8px;font:600 12px var(--body);color:var(--muted)}
+.prog-l b{color:var(--ink)}
+.range{position:relative;height:8px;border-radius:4px;background:var(--panelLine);margin:14px 0 8px}
+.range .fill{position:absolute;inset:0;border-radius:4px;background:linear-gradient(90deg,var(--line),var(--line))}
+.range .mk{position:absolute;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--signal);box-shadow:0 0 0 3px var(--paper)}
+.range-l{display:flex;justify-content:space-between;font:600 13px var(--display);color:var(--muted);font-variant-numeric:tabular-nums}
+.note{display:flex;gap:10px;font-size:13px;line-height:18px;color:#5a554b}
+.note .ic{font-size:18px;color:var(--muted);margin-top:0}
+
+/* items */
+.items{margin-top:8px}
+.grp{margin:16px 0 2px}
+.it{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--panelLine);font-size:15px}
+.it .q{display:block;color:var(--muted);font-size:13px}
+.it .a{font:600 16px var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.it.sub{color:var(--muted);border:0;padding:6px 0}
+.it.sub .a{font-weight:500;color:var(--muted)}
+.total{display:flex;justify-content:space-between;align-items:flex-end;padding:12px 0 4px;border-top:2px solid var(--ink);margin-top:6px}
+.thumbs{display:flex;gap:8px;margin-top:12px}
+.thumb{width:64px;height:64px;border-radius:10px;background:repeating-linear-gradient(135deg,var(--panelLine) 0 6px,var(--panel) 6px 12px);display:grid;place-items:center;color:var(--muted);font-size:20px}
+
+/* toast */
+.toast{position:absolute;left:16px;right:16px;top:56px;background:var(--ink);color:var(--paper);border-radius:16px;padding:14px 16px;display:flex;gap:10px;align-items:center;font:600 15px/1.35 var(--body);transform:translateY(-220px);visibility:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),visibility .35s;z-index:20;box-shadow:0 12px 30px -8px rgba(0,0,0,.4)}
+.toast .ic{font-size:22px;color:var(--signal)}
+.toast.show{transform:none;visibility:visible}
+
+/* ---------- welcome ---------- */
+.langbar{position:absolute;top:54px;left:16px;right:16px;display:flex;gap:2px;padding:4px;background:var(--paper);border-radius:16px;box-shadow:var(--float);z-index:6}
+.langbar button{flex:1;height:44px;border-radius:12px;font:600 13px var(--body);color:#5a554b}
+.langbar button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.logo-card{position:absolute;top:126px;left:50%;width:188px;margin-left:-94px;padding:6px 6px 0;background:#fff;border-radius:28px;box-shadow:var(--float);z-index:5}
+.logo-card img{display:block;width:100%;height:auto;margin-top:-6px}
+.role{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 14px 12px 12px;border-radius:18px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelLine);text-align:start;transition:background .15s}
+.role + .role{margin-top:8px}
+.role:hover{background:#ebe6d9}
+.role .tile{background:var(--paper);box-shadow:inset 0 0 0 1px var(--panelLine)}
+.role .t{display:block;font:700 17px/22px var(--display)}
+.role .s{display:block;font-size:13px;line-height:17px;color:var(--muted)}
+.role .chev{margin-inline-start:auto;font-size:20px;color:var(--muted)}
+.role.primary{background:var(--ink);color:var(--paper);box-shadow:none}
+.role.primary:hover{background:#2c2821}
+.role.primary .tile{background:var(--accent);color:#fff;box-shadow:none}
+.role.primary .s{color:var(--line)}
+.role.primary .chev{color:var(--paper)}
+[dir=rtl] .chev{transform:scaleX(-1)}
+
+/* ---------- usta ---------- */
+.avail{flex:1;height:48px;border-radius:14px;background:var(--paper);box-shadow:var(--float);display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;font:700 15px var(--body)}
+.avail .sub{font:500 12px var(--body);color:var(--muted);display:block;line-height:14px}
+.avail .lbl{text-align:start;line-height:18px}
+.sw{width:52px;height:32px;border-radius:16px;background:var(--signal);position:relative;margin-inline-start:auto;flex:none;transition:background .2s}
+.sw::after{content:'';position:absolute;top:3px;left:23px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+#usta.off .sw{background:var(--line)}
+#usta.off .sw::after{left:3px}
+#usta.off .map{filter:grayscale(1);opacity:.55}
+#usta.off .jobs-on,#usta:not(.off) .jobs-off{display:none}
+.earn{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.earn div{background:var(--panel);border-radius:14px;padding:10px 12px}
+.earn b{display:block;font:700 19px/24px var(--display);font-variant-numeric:tabular-nums}
+.earn span{font:600 11px/14px var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.job{border-radius:20px;background:var(--paper);box-shadow:inset 0 0 0 2px var(--accent),0 8px 20px -10px rgba(214,83,28,.45);overflow:hidden;margin-top:10px}
+.tbar{height:4px;background:var(--panelLine)}
+.tbar i{display:block;height:100%;background:var(--accent);transform-origin:left;animation:shrink 45s linear infinite}
+@keyframes shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.job-in{padding:12px 14px 14px}
+.job-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.job-top .eyebrow{color:var(--accentDark)}
+.timer{font:600 14px var(--mono);color:var(--accentDark)}
+.job .tags{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px}
+.pe{display:none}
+.job.pricing .pe{display:block}
+.job.pricing .acts{display:none}
+.stp{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+.stp .lb{font:600 14px var(--body)}
+.stp .ctl{display:flex;align-items:center;gap:6px}
+.stp .ctl button{width:44px;height:44px;border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelLine);display:grid;place-items:center;font-size:20px}
+.stp .v{min-width:96px;text-align:center;font:800 20px var(--display);font-variant-numeric:tabular-nums}
+.jr{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--panelLine);width:100%;text-align:start}
+.jr .tile{width:44px;height:44px;font-size:22px}
+.jr .t{font:600 15px/20px var(--body)}
+.jr .m{font-size:13px;color:var(--muted)}
+.jr .r{margin-inline-start:auto;text-align:end;font:700 15px var(--display);white-space:nowrap}
+.jr .r small{display:block;font:500 12px var(--body);color:var(--muted)}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 0}
+
+/* ---------- matching modes ---------- */
+#match[data-mode=fleet] .ind,#match[data-mode=ind] .flt{display:none}
+.wait{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelLine);margin-top:12px}
+.dots{display:inline-flex;gap:4px;padding-top:8px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:bl 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes bl{0%,80%,100%{opacity:.25}40%{opacity:1}}
+
+/* ---------- design system ---------- */
+.ds{max-width:1440px;margin:0 auto 96px;padding:0 40px}
+.ds-head{display:flex;align-items:baseline;gap:16px;margin-bottom:20px}
+.ds-head h2{font:800 32px var(--display);letter-spacing:-.02em}
+.ds-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px}
+.ds-card{background:var(--paper);border-radius:24px;padding:24px;box-shadow:0 1px 0 rgba(32,29,24,.06)}
+.ds-card h4{font:600 12px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accentDark);margin-bottom:16px}
+.ds-card.wide{grid-column:span 2}
+.stack{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.stack + .stack{margin-top:12px}
+.spec{font:500 11px var(--mono);color:var(--muted);margin-top:6px}
+.sw-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.sw-c{border-radius:14px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--panelLine)}
+.sw-c i{display:block;height:52px;background:var(--c)}
+.sw-c div{padding:8px 10px;font:600 12px var(--body)}
+.sw-c small{display:block;font:500 11px var(--mono);color:var(--muted)}
+.ts > div{display:flex;align-items:baseline;gap:16px;padding:8px 0;border-bottom:1px solid var(--panelLine)}
+.ts > div:last-child{border:0}
+.ts small{width:110px;flex:none;font:500 11px var(--mono);color:var(--muted)}
+.field + .field{margin-top:14px}
+.field label{display:block;font:600 13px var(--body);margin-bottom:6px}
+.inp{height:52px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);padding:0 14px;display:flex;align-items:center;gap:10px;font-size:16px}
+.inp .ic{font-size:20px;color:var(--muted)}
+.inp:focus-within{box-shadow:inset 0 0 0 2px var(--ink),0 0 0 4px rgba(214,83,28,.2)}
+.inp.err{box-shadow:inset 0 0 0 2px var(--danger)}
+.inp .pre{font:700 18px var(--display);color:var(--muted)}
+.err-msg[hidden]{display:none}
+.err-msg{display:flex;gap:6px;align-items:center;color:var(--danger);font-size:13px;margin-top:6px}
+.anat{display:grid;grid-template-columns:150px 1fr;gap:20px;align-items:start}
+.anat-ph{height:250px;border-radius:22px;background:var(--canvas);position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px var(--panelLine)}
+.anat-ph .s{position:absolute;left:0;right:0;bottom:0;top:96px;background:var(--paper);border-radius:16px 16px 0 0;box-shadow:0 -4px 12px rgba(32,29,24,.12)}
+.anat-ph .s::before{content:'';position:absolute;top:7px;left:50%;width:28px;height:4px;margin-left:-14px;border-radius:2px;background:var(--line)}
+.anat-ph .s i{position:absolute;left:10px;right:10px;height:8px;border-radius:4px;background:var(--panelLine)}
+.anat-ph .s .cta{position:absolute;left:10px;right:10px;bottom:14px;height:26px;border-radius:8px;background:var(--accent)}
+.anat ol{font-size:13.5px;line-height:1.5;padding-inline-start:18px;color:#4a453c}
+.anat ol li + li{margin-top:6px}
+.anat b{color:var(--ink)}
+.space{display:flex;align-items:flex-end;gap:10px;margin-top:16px}
+.space div{background:var(--accent);opacity:.85;border-radius:3px}
+.space small{display:block;font:500 11px var(--mono);color:var(--muted);text-align:center;margin-top:4px}
+
+/* ---------- sections ---------- */
+.sec-title{max-width:1440px;margin:24px auto 0;padding:0 40px;display:flex;gap:16px;align-items:baseline}
+.sec-title h2{font:800 30px/1.1 var(--display);letter-spacing:-.02em}
+.btn-ghost:disabled{background:none;color:var(--muted)}
+/* ---------- brand mark + intro motion ---------- */
+.mk{display:block;overflow:visible}
+.mk *{transform-box:fill-box}
+.m-pin{transform-origin:50% 100%}.m-sh{transform-origin:50% 50%}.m-cab{transform-origin:50% 60%}.m-wr{transform-origin:50% 0}
+.m-ring{stroke-dasharray:100}
+.m-sweep{stroke-dasharray:10 200;animation:sweep 3.2s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes sweep{from{stroke-dashoffset:10}to{stroke-dashoffset:-100}}
+.wm{font:800 27px/1 var(--display);letter-spacing:-.02em;white-space:nowrap;color:var(--ink)}
+.wm span{display:inline-block}.wm .c{color:var(--accent)}
+.logo-card.intro-card{padding:18px 0 16px;text-align:center}
+.intro-card .mk{width:80px;height:90px;margin:0 auto 8px}
+.rt-draw{stroke-dasharray:100}
+.intro.play .m-pin{animation:pinDrop .8s cubic-bezier(.2,.9,.3,1) both}
+.intro.play .m-sh{animation:shIn .8s ease-out both}
+.intro.play .m-cab{animation:cabIn .5s .3s cubic-bezier(.2,.9,.3,1.25) both}
+.intro.play .m-ring{animation:draw .8s .5s cubic-bezier(.3,.7,.2,1) both}
+.intro.play .m-wr{animation:pop .55s .7s cubic-bezier(.3,1.6,.5,1) both}
+.intro.play .m-sweep{animation:fadeIn .3s 1.4s both,sweep 3.2s 1.4s cubic-bezier(.45,0,.55,1) infinite both}
+.intro.play .wm span{animation:letter .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(.85s + var(--i) * 45ms)}
+.intro.play .rt-draw{animation:draw 1.1s 1.2s cubic-bezier(.4,0,.2,1) both}
+@keyframes pinDrop{0%{transform:translateY(-48px) scale(.9);opacity:0}40%{opacity:1}62%{transform:translateY(2px) scale(1.03,.96)}80%{transform:translateY(-3px)}100%{transform:none;opacity:1}}
+@keyframes shIn{from{transform:scale(.2);opacity:0}}
+@keyframes cabIn{from{transform:scale(.5);opacity:0}}
+@keyframes draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes pop{from{transform:scale(0);opacity:0}to{transform:none;opacity:1}}
+@keyframes letter{from{transform:translateY(14px);opacity:0}}
+@keyframes fadeIn{from{opacity:0}}
+.sp-veil{position:absolute;inset:0;background:var(--paper);z-index:4;opacity:0;pointer-events:none}
+#splash.play .sp-veil{animation:veil 2s both}
+@keyframes veil{0%,58%{opacity:1}90%,100%{opacity:0}}
+#splash.play .sp-stage{animation:stage .7s 1.95s cubic-bezier(.2,.8,.2,1) both}
+@keyframes stage{from{transform:translateY(200px) scale(1.5);box-shadow:none}}
+#splash.play .sp-sheet{animation:sheetUp .65s 2.05s cubic-bezier(.2,.8,.2,1) both}
+@keyframes sheetUp{from{transform:translateY(105%)}}
+#splash.play .sp-fade{animation:fadeIn .45s 2.35s both}
+/* ---------- auth ---------- */
+.role-chip{height:40px;padding:0 12px 0 6px;border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelLine);display:inline-flex;align-items:center;gap:8px;font:600 14px var(--body)}
+.role-chip .tile{width:28px;height:28px;border-radius:8px;font-size:16px;background:var(--ink);color:var(--accent)}
+.cc{display:flex;align-items:center;gap:6px;font:600 17px var(--body);padding-inline-end:12px;border-inline-end:1px solid var(--panelLine);height:28px;flex:none}
+.cc b{background:var(--ink);color:var(--paper);font:700 10px var(--body);border-radius:4px;padding:3px 4px}
+.inp.big{height:60px}
+.inp.big input{font:600 20px var(--body);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.or{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--muted);font-size:13px}
+.or::before,.or::after{content:'';flex:1;height:1px;background:var(--panelLine)}
+.lnk{color:var(--accentDark);font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.spin{width:20px;height:20px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:rot .7s linear infinite;flex:none}
+.spin.ink{border-color:rgba(32,29,24,.18);border-top-color:var(--ink);width:16px;height:16px;border-width:2px}
+@keyframes rot{to{transform:rotate(360deg)}}
+.btn.is-loading{pointer-events:none}
+.otp{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:20px}
+.otp input{position:absolute;inset:0;opacity:0;font-size:16px;cursor:text}
+.box{height:62px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);display:grid;place-items:center;font:800 28px var(--display);transition:box-shadow .15s}
+.box.cur{box-shadow:inset 0 0 0 2px var(--ink),0 0 0 4px rgba(214,83,28,.18)}
+.box.cur:empty::after{content:'';width:2px;height:28px;background:var(--ink);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.otp.err .box{box-shadow:inset 0 0 0 2px var(--danger);color:var(--danger)}
+.otp.err{animation:shake .4s}
+.otp.ok .box{box-shadow:inset 0 0 0 2px var(--signal);color:#146b43}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.otp-msg{min-height:24px;margin-top:10px;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500}
+.otp-msg.err{color:var(--danger)}.otp-msg.ok{color:#146b43}
+.kp{position:absolute;left:0;right:0;bottom:0;padding:8px 8px 34px;background:var(--panel);border-top:1px solid var(--panelLine);display:grid;grid-template-columns:repeat(3,1fr);gap:6px;z-index:9}
+.kp button{height:52px;border-radius:12px;background:var(--paper);box-shadow:0 1px 0 var(--line);font:600 24px var(--display)}
+.kp button:active{background:var(--canvas)}
+.kp .fn{background:transparent;box-shadow:none;display:grid;place-items:center}
+.plate-inp{display:flex;height:64px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 2.5px var(--ink);overflow:hidden}
+.plate-inp .eu{width:40px;background:var(--ink);color:var(--paper);display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;font:700 13px var(--body);flex:none}
+.plate-inp input{font:600 26px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:0 0 0 18px;min-width:0}
+.plate-inp .ok-ic{display:grid;place-items:center;padding:0 14px;color:var(--signal);font-size:24px;visibility:hidden}
+.plate-inp.valid .ok-ic{visibility:visible}
+.plate-inp.err{box-shadow:inset 0 0 0 2.5px var(--danger)}
+.tg-row .cap{display:block}
+.tg-row{display:flex;align-items:center;gap:12px;padding:12px 14px 12px 12px;border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelLine);margin-top:16px;width:100%;text-align:start}
+.tg-sw{width:52px;height:32px;border-radius:16px;background:var(--line);position:relative;flex:none;margin-inline-start:auto;transition:background .2s}
+.tg-sw::after{content:'';position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}
+[aria-checked=true] > .tg-sw{background:var(--signal)}
+[aria-checked=true] > .tg-sw::after{left:23px}
+.cb{display:flex;gap:12px;align-items:flex-start;font-size:13px;line-height:18px;color:#4a453c;cursor:pointer;padding:8px 0;position:relative}
+.cb input{position:absolute;opacity:0;width:24px;height:24px;margin:0}
+.cb .bx{width:24px;height:24px;border-radius:7px;background:#fff;box-shadow:inset 0 0 0 2px var(--line);display:grid;place-items:center;color:transparent;font-size:16px;flex:none;transition:background .15s}
+.cb input:checked + .bx{background:var(--ink);color:var(--paper);box-shadow:none}
+.cb input:focus-visible + .bx{outline:3px solid var(--accent);outline-offset:2px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:14px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelLine);margin-top:14px}
+.tabs button{height:44px;border-radius:11px;font:600 15px var(--body);color:var(--muted);display:flex;align-items:center;justify-content:center;gap:8px}
+.tabs button .ic{font-size:18px}
+.tabs button[aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(32,29,24,.18)}
+.rng{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;--p:36%;cursor:pointer}
+.rng::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--accent) var(--p),var(--panelLine) var(--p))}
+.rng::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 3px var(--ink),0 2px 6px rgba(0,0,0,.2);margin-top:-10px}
+.rng::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--accent) var(--p),var(--panelLine) var(--p))}
+.rng::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+.upl{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;border:1.5px dashed var(--line)}
+/* ---------- proposals ---------- */
+.pp{max-width:1440px;margin:0 auto 96px;padding:0 40px}
+.pp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px}
+.pp-card{background:var(--paper);border-radius:24px;overflow:hidden;box-shadow:0 1px 0 rgba(32,29,24,.06)}
+.pp-mock{height:360px;position:relative;overflow:hidden;background:var(--canvas);isolation:isolate}
+.pp-sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-radius:22px 22px 0 0;padding:24px 16px 18px;box-shadow:0 -10px 30px -8px rgba(32,29,24,.22);z-index:2}
+.pp-sheet::before{content:'';position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
+.pp-txt{padding:18px 22px 22px}
+.pp-txt h4{font:700 17px/1.3 var(--display);margin-top:4px}
+.pp-txt p{font-size:13.5px;color:var(--muted);margin-top:4px;line-height:1.45}
+.pp-n{font:600 12px var(--mono);color:var(--accentDark);letter-spacing:.06em}
+.stars{display:flex;gap:2px;margin:10px 0 12px;justify-content:center}
+.stars button{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-size:32px;color:var(--panelLine)}
+.stars button.on{color:var(--accent)}
+.done-ic{width:52px;height:52px;border-radius:50%;background:var(--signal);color:#fff;display:grid;place-items:center;font-size:28px;box-shadow:0 0 0 8px rgba(31,157,99,.14);margin:4px auto 12px}
+.net-banner{position:absolute;top:16px;left:16px;right:16px;z-index:3;background:var(--ink);color:var(--paper);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;font:600 14px var(--body)}
+.night .pp-sheet{background:var(--ink);color:var(--paper);box-shadow:0 -1px 0 rgba(250,248,243,.14)}
+.night .pp-sheet::before{background:var(--muted)}
+.night .cap{color:var(--line)}
+.night .cat{background:rgba(250,248,243,.07);box-shadow:inset 0 0 0 1px rgba(250,248,243,.14);color:var(--paper)}
+.night .cat[aria-pressed=true]{background:var(--accent);color:#fff}
+.night .cat[aria-pressed=true] .ic{color:#fff}
+.ntf{position:absolute;left:14px;right:14px;background:var(--paper);border-radius:18px;padding:12px 14px;box-shadow:0 8px 24px -8px rgba(32,29,24,.35);z-index:2}
+.ntf .hd{display:flex;align-items:center;gap:8px;font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ntf .hd .when{margin-inline-start:auto;text-transform:none;letter-spacing:0}
+.ntf .appi{width:22px;height:22px;border-radius:6px;background:#fff;box-shadow:inset 0 0 0 1px var(--panelLine);display:grid;place-items:center}
+.ntf .appi .mk{width:15px;height:17px}
+.ntf .tt{font:600 15px/20px var(--body);margin-top:6px}
+.ntf .bd{font-size:13px;color:var(--muted)}
+.clock{position:absolute;top:22px;left:0;right:0;text-align:center;font:700 52px/1 var(--display);letter-spacing:-.03em;z-index:1}
+.clock small{display:block;font:500 13px var(--body);letter-spacing:0;color:#4a453c;margin-top:6px}
+@media (prefers-reduced-motion:reduce){.intro *,.live,.dots i,.tbar i,.otp,.m-sweep{animation:none!important}.sheet,.toast,.tg-sw,.tg-sw::after{transition:none}}
+
+/* ---------- welcome role tiles + scenes ---------- */
+.rtiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.rtile{position:relative;min-height:116px;border-radius:18px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelLine);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:12px;text-align:start;transition:background .2s,box-shadow .2s,transform .1s}
+.rtile:hover{background:#ebe6d9}
+.rtile:active{transform:scale(.98)}
+.rtile .tile{position:absolute;top:12px;inset-inline-start:12px;width:44px;height:44px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--panelLine);font-size:24px;transition:background .2s,color .2s}
+.rtile .t{font:700 16px/20px var(--display);letter-spacing:-.01em}
+.rtile .s{font-size:12px;line-height:15px;color:var(--muted);margin-top:2px}
+.rtile .ck{position:absolute;top:10px;inset-inline-end:10px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:14px;transform:scale(0);transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.rtile[aria-pressed=true]{background:var(--paper);box-shadow:inset 0 0 0 2px var(--accent),0 10px 20px -12px rgba(214,83,28,.6)}
+.rtile[aria-pressed=true] .tile{background:var(--ink);color:var(--accent);box-shadow:none}
+.rtile[aria-pressed=true] .ck{transform:none}
+.wcta{margin-top:12px}
+.usvc{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .35s cubic-bezier(.2,.8,.2,1),opacity .25s}
+.usvc.open{grid-template-rows:1fr;opacity:1}
+#welcome.svc-open .sheet{top:338px!important}
+#welcome.svc-open .scene-cap{display:none}
+.usvc-in{overflow:hidden;min-height:0}
+.usvc .eyebrow{margin-top:12px}
+.svc{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:8px;padding:4px;border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelLine)}
+.svc button{min-height:56px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12.5px/1.15 var(--body);text-align:center;padding:6px 4px;transition:background .15s,color .15s}
+.svc .ics{display:flex;gap:1px;font-size:18px}
+.svc button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.svc button[aria-pressed=true] .ics{color:var(--accent)}
+[dir=rtl] .wcta .ic{transform:scaleX(-1)}
+.scenes{position:absolute;left:0;top:0;width:390px;height:384px;z-index:3;pointer-events:none}
+.scenes *{transform-box:fill-box}
+.wash{opacity:0;transition:opacity .4s}
+.has-role .wash{opacity:.42}
+.scn{opacity:0;transition:opacity .4s ease}
+.scn.on{opacity:1}
+.has-role .rt-path,.has-role .rt-nodes,.has-role .rt-truck{opacity:0}
+.rt-path,.rt-nodes,.rt-truck{transition:opacity .4s}
+#welcome .intro-card{transition:transform .45s cubic-bezier(.2,.8,.2,1);transform-origin:0 0}
+#welcome.has-role .intro-card{transform:translate(-85px,-14px) scale(.5)}
+.scene-cap{display:none}
+.has-role .pilot-pill{display:none}
+.has-role .scene-cap{display:inline-flex}
+/* key frames (also the reduced-motion still) */
+.radar{fill:none;stroke:#d6531c;stroke-width:2;vector-effect:non-scaling-stroke;transform-origin:center;transform:scale(.55);opacity:.35}
+.ping{fill:none;stroke:#d6531c;stroke-width:2;transform-origin:center;opacity:0}
+.pb{fill:#d6531c;stroke:#faf8f3;stroke-width:1.8}
+.pi{color:#fff}
+.route{fill:none;stroke:#d6531c;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:100}
+.route.rc{stroke:#faf8f3;stroke-width:8}
+.shutter{transform-origin:50% 0;transform:scaleY(.18)}
+.smoke circle{transform-origin:center;opacity:.7}
+.popper{opacity:0;transform:scale(.6) translateY(6px);transform-origin:50% 100%;transition:opacity .3s,transform .4s cubic-bezier(.3,1.6,.5,1)}
+.popper.pop{opacity:1;transform:none}
+/* loops (only when the scene runs) */
+.scn.run .radar{animation:radar 2.4s cubic-bezier(.2,.7,.3,1) infinite both;animation-delay:var(--d)}
+.scn.run .ping{animation:ping 6s infinite both;animation-delay:var(--d)}
+.scn.run .pb{animation:pbLit 6s infinite both;animation-delay:var(--d)}
+.scn.run .pi{animation:piLit 6s infinite both;animation-delay:var(--d)}
+.scn.run .route{animation:routeD 6s infinite both}
+.scn.run .eta{animation:etaA 6s infinite both}
+.scn.run .haz{animation:haz 1s steps(1) infinite}
+.scn.run .beacon{animation:haz .7s steps(1) infinite}
+.scn.run .shutter{animation:door 6.5s infinite both}
+.scn.run .smoke circle{animation:puff 2.4s ease-out infinite both;animation-delay:var(--d)}
+.s-tow.run .ping{animation:ping2 2.2s infinite both;animation-delay:var(--d)}
+.scn.run .hq-live{animation:haz 1.6s steps(1) infinite}
+@keyframes radar{from{transform:scale(.12);opacity:.7}to{transform:scale(1);opacity:0}}
+@keyframes ping{0%,8%{transform:scale(1);opacity:.8}26%,100%{transform:scale(2.6);opacity:0}}
+@keyframes ping2{from{transform:scale(1);opacity:.7}to{transform:scale(2.4);opacity:0}}
+@keyframes pbLit{0%,8%{fill:#faf8f3;stroke:#201d18}14%,88%{fill:#d6531c;stroke:#faf8f3}96%,100%{fill:#faf8f3;stroke:#201d18}}
+@keyframes piLit{0%,8%{color:#201d18}14%,88%{color:#fff}96%,100%{color:#201d18}}
+@keyframes routeD{0%,30%{stroke-dashoffset:100;opacity:1}50%,86%{stroke-dashoffset:0;opacity:1}96%,100%{stroke-dashoffset:0;opacity:0}}
+@keyframes etaA{0%,46%{opacity:0}52%,86%{opacity:1}96%,100%{opacity:0}}
+@keyframes haz{50%{opacity:.15}}
+@keyframes door{0%{transform:scaleY(1)}10%,85%{transform:scaleY(.18)}95%,100%{transform:scaleY(1)}}
+@keyframes puff{from{transform:translateY(0) scale(.6);opacity:.8}to{transform:translateY(-16px) scale(1.5);opacity:0}}
+@media (prefers-reduced-motion:reduce){.scenes *{animation:none!important}.scn,.wash,#welcome .intro-card,.popper,.usvc{transition:none}}
+@media (max-width:900px){.page-head{grid-template-columns:1fr}.legend{justify-content:flex-start}.ds-card.wide{grid-column:auto}}
+@media (max-width:480px){.row,.ds,.page-head{padding-left:16px;padding-right:16px}.shot{width:100%;overflow-x:auto}.page-head h1{font-size:36px}}
+</style>
+</head>
+<body>
+
+<!-- ===== shared map world + pins (icons are injected by script) ===== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="sea" width="28" height="14" patternUnits="userSpaceOnUse">
+      <rect width="28" height="14" fill="#ddd6c6"/>
+      <path d="M2 8c3-3 6-3 9 0" fill="none" stroke="#c9c2b3" stroke-width="1.4" stroke-linecap="round"/>
+    </pattern>
+    <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="10" height="10" fill="#f1ede2"/><path d="M0 0v10" stroke="#ddd6c6" stroke-width="4"/>
+    </pattern>
+    <g id="world">
+      <rect x="-800" y="-800" width="2600" height="3600" fill="#e9e4d8"/>
+      <g id="streets" stroke="#faf8f3" stroke-linecap="round"></g>
+      <!-- open land -->
+      <path fill="#f1ede2" d="M-800 -800H250C230-200 110 70-800 120Z"/>
+      <path fill="#f1ede2" d="M880-800H1800V80C1400 120 1080 40 960-60 900-120 880-400 880-800Z"/>
+      <path fill="#f1ede2" d="M820 470C920 430 1150 450 1800 500V780C1300 820 1000 770 880 650Z"/>
+      <path fill="#f1ede2" d="M-800 400C-500 380-250 420-150 520-120 600-500 640-800 640Z"/>
+      <!-- Gebze OSB -->
+      <rect x="560" y="40" width="300" height="190" rx="8" fill="url(#hatch)" stroke="#c9c2b3" stroke-width="2"/>
+      <!-- D-100 -->
+      <path d="M-800 780C-200 700 250 650 500 690S900 700 1800 600" fill="none" stroke="#c9c2b3" stroke-width="20"/>
+      <path d="M-800 780C-200 700 250 650 500 690S900 700 1800 600" fill="none" stroke="#faf8f3" stroke-width="14"/>
+      <!-- Gebze exit connector -->
+      <path d="M425 330C445 450 430 560 470 688" fill="none" stroke="#c9c2b3" stroke-width="15"/>
+      <path d="M425 330C445 450 430 560 470 688" fill="none" stroke="#faf8f3" stroke-width="10"/>
+      <path d="M640 180 610 250 595 336" fill="none" stroke="#c9c2b3" stroke-width="13"/>
+      <path d="M640 180 610 250 595 336" fill="none" stroke="#faf8f3" stroke-width="8"/>
+      <!-- TEM motorway -->
+      <path d="M-800 140C-200 200 150 300 425 330S800 340 1800 210" fill="none" stroke="#c9c2b3" stroke-width="32"/>
+      <path d="M-800 140C-200 200 150 300 425 330S800 340 1800 210" fill="none" stroke="#faf8f3" stroke-width="25"/>
+      <path d="M-800 140C-200 200 150 300 425 330S800 340 1800 210" fill="none" stroke="#ddd6c6" stroke-width="2" stroke-dasharray="14 12"/>
+      <!-- sea: İzmit Körfezi -->
+      <path d="M-800 900C-300 860 100 840 300 880 500 920 700 960 900 900 1100 840 1300 880 1800 860V2800H-800Z" fill="url(#sea)" stroke="#c9c2b3" stroke-width="3"/>
+    </g>
+    <g id="labels">
+      <!-- labels -->
+      <g font-family="Archivo" font-weight="700" fill="#7a7468" stroke="#faf8f3" stroke-width="5" paint-order="stroke" letter-spacing="4">
+        <text x="470" y="240" font-size="26">GEBZE</text>
+        <text x="610" y="74" font-size="13" letter-spacing="2">GEBZE OSB</text>
+        <text x="860" y="610" font-size="20">DİLOVASI</text>
+        <text x="150" y="805" font-size="20">DARICA</text>
+        <text x="-120" y="590" font-size="20">TUZLA</text>
+        <text x="380" y="1010" font-size="22" font-style="italic" font-weight="500" letter-spacing="1" stroke="none">İzmit Körfezi</text>
+      </g>
+      <g font-family="IBM Plex Mono" font-weight="600" font-size="13">
+        <rect x="236" y="262" width="58" height="22" rx="5" fill="#201d18"/><text x="265" y="277" fill="#faf8f3" text-anchor="middle">O-4 TEM</text>
+        <rect x="290" y="650" width="50" height="22" rx="5" fill="#faf8f3" stroke="#201d18" stroke-width="1.5"/><text x="315" y="665" fill="#201d18" text-anchor="middle">D-100</text>
+      </g>
+    </g>
+    <g id="worldL"><use href="#world"/><use href="#labels"/></g>
+    <g id="pin-truck">
+      <ellipse cx="0" cy="2" rx="9" ry="3.5" fill="#201d18" opacity=".25"/>
+      <path d="M0 0-10-15H10Z" fill="#201d18"/>
+      <circle cy="-36" r="24" fill="#201d18" stroke="#faf8f3" stroke-width="4"/>
+      <use href="#i-truck" x="-12" y="-48" width="24" height="24" style="color:#faf8f3"/>
+    </g>
+    <g id="pin-mech">
+      <ellipse cx="0" cy="2" rx="8" ry="3" fill="#201d18" opacity=".25"/>
+      <path d="M0 0-9-14H9Z" fill="#d6531c"/>
+      <circle cy="-32" r="21" fill="#d6531c" stroke="#faf8f3" stroke-width="4"/>
+      <use href="#i-wrench" x="-11" y="-43" width="22" height="22" style="color:#fff"/>
+    </g>
+    <g id="dot-mech">
+      <circle r="13" fill="#faf8f3" stroke="#201d18" stroke-width="2"/>
+      <use href="#i-wrench" x="-7.5" y="-7.5" width="15" height="15" style="color:#201d18"/>
+    </g>
+  </defs>
+</svg>
+
+<header class="page-head">
+  <div>
+    <div class="kicker">Team Sol · Yeniden tasarım konsepti</div>
+    <h1>Harita sahnede,<br>akış alttaki panelde.</h1>
+    <p class="lede"><b>Map-first + bottom sheet.</b> Harita her zaman tam ekran; sürücü nerede olduğunu ve kimin geldiğini tek bakışta görür. Tüm akış, durumla içeriği değişen tek bir alt panelde, <b>doğru sırayla</b> ilerler: konum ✓ → arıza → hareket → <b>Yardım iste</b>. Tek elle, başparmak bölgesinde.</p>
+  </div>
+  <div class="legend" aria-label="Renk paleti">
+    <span style="--c:#201d18">ink</span><span style="--c:#faf8f3">paper</span><span style="--c:#d6531c">accent</span><span style="--c:#a83f15">accentDark</span><span style="--c:#f1ede2">panel</span><span style="--c:#ddd6c6">panelLine</span><span style="--c:#c9c2b3">line</span><span style="--c:#7a7468">muted</span><span style="--c:#e9e4d8">canvas</span><span style="--c:#1f9d63">signal</span>
+  </div>
+</header>
+
+<div class="sec-title"><span class="kicker">Bölüm 1 · 00, 01, 07–09</span><h2>Açılış ve giriş</h2></div>
+<main class="row">
+<!-- ================= 0 SPLASH ================= -->
+<section class="shot" id="s0">
+  <div class="shot-cap"><span class="n">00</span><div>
+    <h3>Açılış animasyonu</h3>
+    <p>İşaret parça parça kurulur: pin yaylanarak düşer, kabin belirir, yeşil “yardım burada” halkası çizilir, anahtar ucu oturur, isim harf harf gelir. Sonra yol çizilir, kamyon yol boyunca ilerler ve ekran karşılamaya dönüşür (~2,7 sn).</p>
+    <button class="btn btn-dark btn-sm" id="replay" style="margin-top:10px"><i class="ic" data-i="replay"></i>Tekrar oynat</button></div></div>
+  <div class="phone"><div class="scr intro" id="splash">
+    <svg class="map" viewBox="-40 -120 1080 2337" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <use href="#world"/>
+      <defs><mask id="rm-s" maskUnits="userSpaceOnUse" x="-300" y="-300" width="1700" height="1500"><path class="rt-draw" pathLength="100" d="M40 700C200 690 330 650 470 650S760 640 1000 575" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round"/></mask></defs>
+      <path class="rt-path" d="M40 700C200 690 330 650 470 650S760 640 1000 575" fill="none" stroke="#d6531c" stroke-width="9" stroke-dasharray="2 20" stroke-linecap="round" mask="url(#rm-s)"/>
+      <g class="rt-truck" transform="translate(1000 575)"><rect x="-32" y="-32" width="64" height="64" rx="18" fill="#201d18" stroke="#faf8f3" stroke-width="6"/><use href="#i-truck" x="-20" y="-20" width="40" height="40" style="color:#faf8f3"/></g>
+    </svg>
+    <svg class="scenes" viewBox="0 0 390 384" aria-hidden="true">
+      <rect class="wash" width="390" height="384" fill="#faf8f3"/>
+      <!-- driver: truck on TEM, hazards, radar, ustas light up, route from nearest -->
+      <g class="scn s-drv">
+        <g transform="translate(300 152)"><circle class="radar" r="70" style="--d:0s"/><circle class="radar" r="70" style="--d:1.2s"/></g>
+        <g transform="translate(200 126)"><circle class="ping" r="10" style="--d:0.2s"/><circle class="pb" r="10" style="--d:0.2s"/><use href="#i-wrench" x="-5.5" y="-5.5" width="11" height="11" class="pi" style="--d:0.2s"/></g><g transform="translate(366 120)"><circle class="ping" r="10" style="--d:0.6s"/><circle class="pb" r="10" style="--d:0.6s"/><use href="#i-wrench" x="-5.5" y="-5.5" width="11" height="11" class="pi" style="--d:0.6s"/></g><g transform="translate(362 238)"><circle class="ping" r="10" style="--d:1.4s"/><circle class="pb" r="10" style="--d:1.4s"/><use href="#i-wrench" x="-5.5" y="-5.5" width="11" height="11" class="pi" style="--d:1.4s"/></g>
+        <path class="route rc" pathLength="100" d="M250 222C252 200 268 186 290 172"/><path class="route" pathLength="100" d="M250 222C252 200 268 186 290 172"/>
+        <g transform="translate(250 232)"><circle class="ping" r="10" style="--d:1.0s"/><circle class="pb" r="10" style="--d:1.0s"/><use href="#i-wrench" x="-5.5" y="-5.5" width="11" height="11" class="pi" style="--d:1.0s"/></g>
+        <g transform="translate(250 232)"><g class="eta"><rect x="13" y="-10" width="36" height="20" rx="6" fill="#201d18"/><text x="31" y="4" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="10.5" fill="#faf8f3">4 dk</text></g></g>
+        <g transform="translate(248 168)"><path d="M0-10L8 4H-8Z" fill="#faf8f3" stroke="#d6531c" stroke-width="2" stroke-linejoin="round"/></g>
+        <g transform="translate(300 167) rotate(-4)"><ellipse cx="-5" cy="1.5" rx="36" ry="3" fill="#201d18" opacity=".18"/>
+<rect x="-40" y="-25" width="47" height="20" rx="2.5" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+<rect x="-40" y="-10" width="47" height="3" fill="#d6531c"/>
+<rect x="-41" y="-5.5" width="71" height="3" rx="1" fill="#201d18"/>
+<path d="M9-5V-21a2 2 0 0 1 2-2h11l7 9v9z" fill="#201d18"/>
+<path d="M19.5-20.5h2.5l5 6.5h-7.5z" fill="#c9c2b3"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1.2"><circle cx="-34" cy="-1" r="3.6"/><circle cx="-26.5" cy="-1" r="3.6"/><circle cx="12" cy="-1" r="3.6"/><circle cx="24" cy="-1" r="3.6"/></g>
+<g class="haz"><circle cx="-41" cy="-9" r="6" fill="#d6531c" opacity=".28"/><circle cx="-41" cy="-9" r="2.4" fill="#d6531c"/><circle cx="29.5" cy="-10" r="6" fill="#d6531c" opacity=".28"/><circle cx="29.5" cy="-10" r="2.4" fill="#d6531c"/></g></g>
+      </g>
+      <!-- usta · sadece tamir: workshop, roller door, service van to broken truck -->
+      <g class="scn s-ust" data-still-t="4.6">
+        <path d="M81 262L84 282C120 278 160 286 184 292C170 246 175 206 168 162C182 164 190 165 196 165" fill="none" stroke="#201d18" stroke-opacity=".3" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>
+        <path class="p-van" d="M81 262L84 282C120 278 160 286 184 292C170 246 175 206 168 162C182 164 190 165 196 165" fill="none"/>
+        <g transform="translate(30 212)">
+          <rect x="-6" y="52" width="100" height="9" rx="3" fill="#ddd6c6"/>
+          <rect x="0" y="14" width="88" height="42" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+          <path d="M-4 16L10 4H78L92 16Z" fill="#201d18"/>
+          <rect x="12" y="-9" width="64" height="14" rx="3" fill="#d6531c"/>
+          <text x="44" y="1" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="7.6" letter-spacing=".4" fill="#fff">USTA ATÖLYESİ</text>
+          <rect x="8" y="24" width="18" height="12" rx="1" fill="#c9c2b3" stroke="#201d18" stroke-width="1.4"/>
+          <rect x="34" y="24" width="36" height="32" fill="#201d18"/>
+          <use href="#i-wrench" x="45" y="34" width="14" height="14" style="color:#7a7468"/>
+          <g class="shutter"><rect x="34" y="24" width="36" height="32" fill="#ddd6c6" stroke="#c9c2b3"/><path d="M34 29h36M34 34h36M34 39h36M34 44h36M34 49h36" stroke="#c9c2b3"/></g>
+        </g>
+        <g transform="translate(250 167) rotate(-3)"><ellipse cx="-5" cy="1.5" rx="36" ry="3" fill="#201d18" opacity=".18"/>
+<rect x="-40" y="-25" width="47" height="20" rx="2.5" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+<rect x="-40" y="-10" width="47" height="3" fill="#d6531c"/>
+<rect x="-41" y="-5.5" width="71" height="3" rx="1" fill="#201d18"/>
+<path d="M9-5V-21a2 2 0 0 1 2-2h11l7 9v9z" fill="#201d18"/>
+<path d="M19.5-20.5h2.5l5 6.5h-7.5z" fill="#c9c2b3"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1.2"><circle cx="-34" cy="-1" r="3.6"/><circle cx="-26.5" cy="-1" r="3.6"/><circle cx="12" cy="-1" r="3.6"/><circle cx="24" cy="-1" r="3.6"/></g>
+<g class="haz"><circle cx="-41" cy="-9" r="6" fill="#d6531c" opacity=".28"/><circle cx="-41" cy="-9" r="2.4" fill="#d6531c"/><circle cx="29.5" cy="-10" r="6" fill="#d6531c" opacity=".28"/><circle cx="29.5" cy="-10" r="2.4" fill="#d6531c"/></g>
+          <g class="smoke" fill="#c9c2b3"><circle cx="18" cy="-28" r="3.5" style="--d:0s"/><circle cx="21" cy="-28" r="3" style="--d:.8s"/><circle cx="16" cy="-28" r="3.2" style="--d:1.6s"/></g></g>
+        <g transform="translate(258 128)"><g class="popper" data-k="earn"><rect x="-44" y="-13" width="88" height="26" rx="13" fill="#201d18"/><path d="M-5 13L0 19 5 13Z" fill="#201d18"/><circle cx="-31" r="8" fill="#1f9d63"/><path d="M-35 0l3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="6" y="4.5" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="12" fill="#faf8f3">+₺1.800</text></g></g>
+        <g class="mv" data-p="p-van" data-lead=".8" data-dur="3.6" data-cycle="6.5" data-still=".72" data-fin=".5" data-pop="earn">
+          <ellipse cy="1.2" rx="13" ry="2.2" fill="#201d18" opacity=".2"/>
+          <path d="M-12 0V-11a1.5 1.5 0 0 1 1.5-1.5H5l7 6.5V0z" fill="#faf8f3" stroke="#201d18" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M5.5-11.5l5.2 5H5.5z" fill="#c9c2b3"/><rect x="-12" y="-6" width="24" height="2.4" fill="#d6531c"/>
+          <rect class="beacon" x="-5" y="-15.5" width="6" height="3" rx="1" fill="#d6531c"/>
+          <g fill="#201d18" stroke="#faf8f3" stroke-width="1"><circle cx="-7" cy="0" r="2.7"/><circle cx="6.5" cy="0" r="2.7"/></g>
+        </g>
+      </g>
+      <!-- usta · sadece çekici: tow truck leaves its garage, hooks the broken truck, tows it away -->
+      <g class="scn s-tw" data-still-t="2.6">
+        <path d="M270 146C258 148 244 150 238 156C234 162 238 165 246 165 C290 166 330 163 372 158" fill="none" stroke="#201d18" stroke-opacity=".3" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>
+        <path class="p-twa" d="M270 146C258 148 244 150 238 156C234 162 238 165 246 165" fill="none"/><path class="p-twb" d="M246 165C290 166 330 163 372 158" fill="none"/>
+        <g transform="translate(262 116)">
+          <rect x="-2" y="31" width="78" height="5" rx="2" fill="#ddd6c6"/>
+          <rect x="0" y="2" width="72" height="30" fill="#faf8f3" stroke="#201d18" stroke-width="1.6"/>
+          <rect x="-2" y="-1" width="76" height="5" fill="#201d18"/>
+          <rect x="3" y="12" width="20" height="20" fill="#201d18"/>
+          <g class="shutter"><rect x="3" y="12" width="20" height="20" fill="#ddd6c6" stroke="#c9c2b3"/><path d="M3 16h20M3 20h20M3 24h20M3 28h20" stroke="#c9c2b3"/></g>
+          <rect x="28" y="9" width="40" height="12" rx="3" fill="#d6531c"/>
+          <text x="48" y="18" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="7.6" letter-spacing=".5" fill="#fff">ÇEKİCİ</text>
+          <rect x="30" y="24" width="10" height="6" rx="1" fill="#c9c2b3"/><rect x="44" y="24" width="10" height="6" rx="1" fill="#c9c2b3"/><rect x="58" y="24" width="8" height="6" rx="1" fill="#c9c2b3"/>
+        </g>
+        <g class="vz" data-vis="0,3"><g transform="translate(198 167)"><ellipse cx="-5" cy="1.5" rx="36" ry="3" fill="#201d18" opacity=".18"/>
+<rect x="-40" y="-25" width="47" height="20" rx="2.5" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+<rect x="-40" y="-10" width="47" height="3" fill="#d6531c"/>
+<rect x="-41" y="-5.5" width="71" height="3" rx="1" fill="#201d18"/>
+<path d="M9-5V-21a2 2 0 0 1 2-2h11l7 9v9z" fill="#201d18"/>
+<path d="M19.5-20.5h2.5l5 6.5h-7.5z" fill="#c9c2b3"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1.2"><circle cx="-34" cy="-1" r="3.6"/><circle cx="-26.5" cy="-1" r="3.6"/><circle cx="12" cy="-1" r="3.6"/><circle cx="24" cy="-1" r="3.6"/></g>
+<g class="haz"><circle cx="-41" cy="-9" r="6" fill="#d6531c" opacity=".28"/><circle cx="-41" cy="-9" r="2.4" fill="#d6531c"/><circle cx="29.5" cy="-10" r="6" fill="#d6531c" opacity=".28"/><circle cx="29.5" cy="-10" r="2.4" fill="#d6531c"/></g><g class="smoke" fill="#c9c2b3"><circle cx="18" cy="-28" r="3.5" style="--d:0s"/><circle cx="21" cy="-28" r="3" style="--d:.8s"/><circle cx="16" cy="-28" r="3.2" style="--d:1.6s"/></g></g></g>
+        <g class="vz" data-vis="2.3,3.1"><g transform="translate(228 152)"><circle r="9" fill="#1f9d63" stroke="#faf8f3" stroke-width="2"/><path d="M-4 0l3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+        <g class="mv" data-p="p-twa" data-lead=".5" data-dur="1.8" data-cycle="7.5" data-vis="0,3"><ellipse cy="1.2" rx="15" ry="2.2" fill="#201d18" opacity=".2"/>
+<rect x="-15" y="-7" width="19" height="5" rx="1" fill="#d6531c"/>
+<path d="M-13-7l-5-8M-18-15v4" stroke="#201d18" stroke-width="2" stroke-linecap="round" fill="none"/>
+<path d="M4-2V-12a1.5 1.5 0 0 1 1.5-1.5H10l5 6V-2z" fill="#201d18"/><path d="M10-12.5l3.6 4.5H10z" fill="#c9c2b3"/>
+<rect class="beacon" x="5.5" y="-16" width="4" height="2.6" rx="1" fill="#d6531c"/>
+<rect x="-16" y="-3" width="32" height="2.4" rx="1" fill="#201d18"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1"><circle cx="-9" cy="0" r="2.8"/><circle cx="9" cy="0" r="2.8"/></g></g>
+        <g class="mv" data-p="p-twb" data-lead="3" data-dur="3" data-cycle="7.5" data-vis="3,7.5" data-pop="earn">
+          <g transform="translate(-48 -2) rotate(-5 30 -2)"><ellipse cx="-5" cy="1.5" rx="36" ry="3" fill="#201d18" opacity=".18"/>
+<rect x="-40" y="-25" width="47" height="20" rx="2.5" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+<rect x="-40" y="-10" width="47" height="3" fill="#d6531c"/>
+<rect x="-41" y="-5.5" width="71" height="3" rx="1" fill="#201d18"/>
+<path d="M9-5V-21a2 2 0 0 1 2-2h11l7 9v9z" fill="#201d18"/>
+<path d="M19.5-20.5h2.5l5 6.5h-7.5z" fill="#c9c2b3"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1.2"><circle cx="-34" cy="-1" r="3.6"/><circle cx="-26.5" cy="-1" r="3.6"/><circle cx="12" cy="-1" r="3.6"/><circle cx="24" cy="-1" r="3.6"/></g>
+<g class="haz"><circle cx="-41" cy="-9" r="6" fill="#d6531c" opacity=".28"/><circle cx="-41" cy="-9" r="2.4" fill="#d6531c"/><circle cx="29.5" cy="-10" r="6" fill="#d6531c" opacity=".28"/><circle cx="29.5" cy="-10" r="2.4" fill="#d6531c"/></g></g>
+          <path d="M-18-14L-19-9" stroke="#201d18" stroke-width="1.6" stroke-linecap="round"/>
+          <ellipse cy="1.2" rx="15" ry="2.2" fill="#201d18" opacity=".2"/>
+<rect x="-15" y="-7" width="19" height="5" rx="1" fill="#d6531c"/>
+<path d="M-13-7l-5-8M-18-15v4" stroke="#201d18" stroke-width="2" stroke-linecap="round" fill="none"/>
+<path d="M4-2V-12a1.5 1.5 0 0 1 1.5-1.5H10l5 6V-2z" fill="#201d18"/><path d="M10-12.5l3.6 4.5H10z" fill="#c9c2b3"/>
+<rect class="beacon" x="5.5" y="-16" width="4" height="2.6" rx="1" fill="#d6531c"/>
+<rect x="-16" y="-3" width="32" height="2.4" rx="1" fill="#201d18"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1"><circle cx="-9" cy="0" r="2.8"/><circle cx="9" cy="0" r="2.8"/></g>
+        </g>
+        <g transform="translate(332 122)"><g class="popper" data-k="earn"><rect x="-44" y="-13" width="88" height="26" rx="13" fill="#201d18"/><path d="M-5 13L0 19 5 13Z" fill="#201d18"/><circle cx="-31" r="8" fill="#1f9d63"/><path d="M-35 0l3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="6" y="4.5" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="12" fill="#faf8f3">+₺2.400</text></g></g>
+      </g>
+      <!-- usta · tamir + çekici: workshop sends a service van and a tow truck -->
+      <g class="scn s-both" data-still-t="4.6">
+        <path d="M81 262L84 282C120 278 160 286 184 292C170 246 175 206 168 162C182 164 190 165 196 165" fill="none" stroke="#201d18" stroke-opacity=".3" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/><path d="M44 270L46 284C96 280 150 284 195 292C232 298 262 302 292 302" fill="none" stroke="#201d18" stroke-opacity=".3" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>
+        <path class="p-van" d="M81 262L84 282C120 278 160 286 184 292C170 246 175 206 168 162C182 164 190 165 196 165" fill="none"/><path class="p-tb2" d="M44 270L46 284C96 280 150 284 195 292C232 298 262 302 292 302" fill="none"/>
+        <g transform="translate(30 212)">
+          <rect x="-6" y="52" width="100" height="9" rx="3" fill="#ddd6c6"/>
+          <rect x="0" y="14" width="88" height="42" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+          <path d="M-4 16L10 4H78L92 16Z" fill="#201d18"/>
+          <rect x="12" y="-9" width="64" height="14" rx="3" fill="#d6531c"/>
+          <text x="44" y="1" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="7.6" letter-spacing=".4" fill="#fff">USTA ATÖLYESİ</text>
+          <rect x="8" y="24" width="18" height="12" rx="1" fill="#c9c2b3" stroke="#201d18" stroke-width="1.4"/>
+          <rect x="34" y="24" width="36" height="32" fill="#201d18"/>
+          <use href="#i-wrench" x="45" y="34" width="14" height="14" style="color:#7a7468"/>
+          <g class="shutter"><rect x="34" y="24" width="36" height="32" fill="#ddd6c6" stroke="#c9c2b3"/><path d="M34 29h36M34 34h36M34 39h36M34 44h36M34 49h36" stroke="#c9c2b3"/></g>
+        </g>
+        <g transform="translate(250 167) rotate(-3)"><ellipse cx="-5" cy="1.5" rx="36" ry="3" fill="#201d18" opacity=".18"/>
+<rect x="-40" y="-25" width="47" height="20" rx="2.5" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+<rect x="-40" y="-10" width="47" height="3" fill="#d6531c"/>
+<rect x="-41" y="-5.5" width="71" height="3" rx="1" fill="#201d18"/>
+<path d="M9-5V-21a2 2 0 0 1 2-2h11l7 9v9z" fill="#201d18"/>
+<path d="M19.5-20.5h2.5l5 6.5h-7.5z" fill="#c9c2b3"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1.2"><circle cx="-34" cy="-1" r="3.6"/><circle cx="-26.5" cy="-1" r="3.6"/><circle cx="12" cy="-1" r="3.6"/><circle cx="24" cy="-1" r="3.6"/></g>
+<g class="haz"><circle cx="-41" cy="-9" r="6" fill="#d6531c" opacity=".28"/><circle cx="-41" cy="-9" r="2.4" fill="#d6531c"/><circle cx="29.5" cy="-10" r="6" fill="#d6531c" opacity=".28"/><circle cx="29.5" cy="-10" r="2.4" fill="#d6531c"/></g><g class="smoke" fill="#c9c2b3"><circle cx="18" cy="-28" r="3.5" style="--d:0s"/><circle cx="21" cy="-28" r="3" style="--d:.8s"/><circle cx="16" cy="-28" r="3.2" style="--d:1.6s"/></g></g>
+        <g transform="translate(316 300)"><circle class="ping" cy="-16" r="9" style="--d:0.4s"/><path d="M0 0C-7-8-9-12-9-16a9 9 0 0 1 18 0c0 4-2 8-9 16z" fill="#d6531c" stroke="#faf8f3" stroke-width="2"/><text x="0" y="-12" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="12" fill="#fff">!</text></g>
+        <g transform="translate(258 128)"><g class="popper" data-k="earn"><rect x="-44" y="-13" width="88" height="26" rx="13" fill="#201d18"/><path d="M-5 13L0 19 5 13Z" fill="#201d18"/><circle cx="-31" r="8" fill="#1f9d63"/><path d="M-35 0l3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="6" y="4.5" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="12" fill="#faf8f3">+₺1.800</text></g></g>
+        <g transform="translate(316 262)"><g class="popper" data-k="earn2"><rect x="-44" y="-13" width="88" height="26" rx="13" fill="#201d18"/><path d="M-5 13L0 19 5 13Z" fill="#201d18"/><circle cx="-31" r="8" fill="#1f9d63"/><path d="M-35 0l3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="6" y="4.5" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="12" fill="#faf8f3">+₺2.400</text></g></g>
+        <g class="mv" data-p="p-van" data-lead=".8" data-dur="3.6" data-cycle="6.5" data-still=".72" data-fin=".5" data-pop="earn">
+          <ellipse cy="1.2" rx="13" ry="2.2" fill="#201d18" opacity=".2"/>
+          <path d="M-12 0V-11a1.5 1.5 0 0 1 1.5-1.5H5l7 6.5V0z" fill="#faf8f3" stroke="#201d18" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M5.5-11.5l5.2 5H5.5z" fill="#c9c2b3"/><rect x="-12" y="-6" width="24" height="2.4" fill="#d6531c"/>
+          <rect class="beacon" x="-5" y="-15.5" width="6" height="3" rx="1" fill="#d6531c"/>
+          <g fill="#201d18" stroke="#faf8f3" stroke-width="1"><circle cx="-7" cy="0" r="2.7"/><circle cx="6.5" cy="0" r="2.7"/></g>
+        </g>
+        <g class="mv" data-p="p-tb2" data-lead="1.2" data-dur="3.4" data-cycle="6.5" data-pop="earn2"><ellipse cy="1.2" rx="15" ry="2.2" fill="#201d18" opacity=".2"/>
+<rect x="-15" y="-7" width="19" height="5" rx="1" fill="#d6531c"/>
+<path d="M-13-7l-5-8M-18-15v4" stroke="#201d18" stroke-width="2" stroke-linecap="round" fill="none"/>
+<path d="M4-2V-12a1.5 1.5 0 0 1 1.5-1.5H10l5 6V-2z" fill="#201d18"/><path d="M10-12.5l3.6 4.5H10z" fill="#c9c2b3"/>
+<rect class="beacon" x="5.5" y="-16" width="4" height="2.6" rx="1" fill="#d6531c"/>
+<rect x="-16" y="-3" width="32" height="2.4" rx="1" fill="#201d18"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1"><circle cx="-9" cy="0" r="2.8"/><circle cx="9" cy="0" r="2.8"/></g></g>
+      </g>
+    </svg>
+    <div class="langbar sp-fade" role="group" aria-label="Dil">
+      <button aria-pressed="true" data-l="tr">Türkçe</button><button aria-pressed="false" data-l="en">English</button><button aria-pressed="false" data-l="ar">العربية</button><button aria-pressed="false" data-l="ru">Русский</button><button aria-pressed="false" data-l="fa">فارسی</button>
+    </div>
+    <div class="logo-card intro-card sp-stage" data-mark="wm" role="img" aria-label="Usta Çağır"></div>
+    <div class="maprow sp-fade" style="top:328px"><span class="pill pilot-pill"><span class="live"></span><span data-st="pilot">Türkiye genelinde yol yardımı</span></span><span class="pill scene-cap"><span class="live"></span><span class="sc-tx"></span></span></div>
+    <div class="sp-veil"></div>
+    <div class="sheet sp-sheet" style="top:384px">
+      <div class="grab"></div>
+      <div class="sheet-body" style="padding-bottom:16px">
+        <h2 class="h1" data-st="tag">Tır arızası mı? Hızla çözülür.</h2>
+        <p class="cap" style="margin:6px 0 18px;font-size:14px" data-st="sub">Yolda kaldığınızda en yakın usta bir dokunuşla.</p>
+        <div class="eyebrow" data-st="who">Kimsiniz?</div>
+        <div class="rtiles" role="group" aria-label="Rol">
+          <button class="rtile" aria-pressed="false" data-r="0"><span class="tile"><i class="ic" data-i="truck"></i></span><span class="ck"><i class="ic" data-i="check"></i></span><span class="t" data-st="t1">Sürücü</span><span class="s" data-st="t1s">Arızada yardım çağırın</span></button>
+          <button class="rtile" aria-pressed="false" data-r="1"><span class="tile"><i class="ic" data-i="wrench"></i></span><span class="ck"><i class="ic" data-i="check"></i></span><span class="t" data-st="t2">Usta</span><span class="s" data-st="t2s">Tamir veya çekici işleri alın</span></button>
+        </div>
+        <div class="usvc"><div class="usvc-in">
+          <div class="eyebrow" data-st="svcq">Ne hizmet veriyorsunuz?</div>
+          <div class="svc" role="group" aria-label="Hizmet türü">
+            <button aria-pressed="false" data-s="fix" tabindex="-1"><span class="ics"><i class="ic" data-i="wrench"></i></span><span data-st="o1">Sadece tamir</span></button>
+            <button aria-pressed="false" data-s="tow" tabindex="-1"><span class="ics"><i class="ic" data-i="tow"></i></span><span data-st="o2">Sadece çekici</span></button>
+            <button aria-pressed="false" data-s="both" tabindex="-1"><span class="ics"><i class="ic" data-i="wrench"></i><i class="ic" data-i="tow"></i></span><span data-st="o3">Tamir + çekici</span></button>
+          </div>
+        </div></div>
+        <button class="btn btn-primary btn-lg btn-block wcta" disabled><span class="wcta-tx">Bir rol seçin</span><i class="ic" data-i="arrow"></i></button>
+        <p class="cap" style="text-align:center;margin-top:12px"><a class="lnk" href="#" data-st="fleet">Filo yöneticisi misiniz? Filo paneli web’de — hesap talep edin</a></p>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================= 1 WELCOME ================= -->
+<section class="shot" id="s1">
+  <div class="shot-cap"><span class="n">01</span><div>
+    <h3>Karşılama · rol seçimi</h3>
+    <p>Üstte harita, altta iki büyük rol kutucuğu: Sürücü ve Usta. Usta seçilince “Ne hizmet veriyorsunuz?” sorusu yerinde açılır. Rol seçmek gezinmez; sahne seçime göre değişir, “Devam et” ancak seçim tamamlanınca açılır. Filo yönetimi uygulamada değil, web panelinde.</p>
+    <span class="try">Dene: Sürücü · Usta → hizmet türü · dil değiştir</span></div></div>
+  <div class="phone"><div class="scr intro" id="welcome">
+    <svg class="map" viewBox="-40 -120 1080 2337" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <use href="#world"/>
+      <defs><mask id="rm-w" maskUnits="userSpaceOnUse" x="-300" y="-300" width="1700" height="1500"><path class="rt-draw" pathLength="100" d="M40 700C200 690 330 650 470 650S760 640 1000 575" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round"/></mask></defs>
+      <path class="rt-path" d="M40 700C200 690 330 650 470 650S760 640 1000 575" fill="none" stroke="#d6531c" stroke-width="9" stroke-dasharray="2 20" stroke-linecap="round" mask="url(#rm-w)"/>
+      <g class="rt-truck" transform="translate(1000 575)"><rect x="-32" y="-32" width="64" height="64" rx="18" fill="#201d18" stroke="#faf8f3" stroke-width="6"/><use href="#i-truck" x="-20" y="-20" width="40" height="40" style="color:#faf8f3"/></g>
+    </svg>
+    <svg class="scenes" viewBox="0 0 390 384" aria-hidden="true">
+      <rect class="wash" width="390" height="384" fill="#faf8f3"/>
+      <!-- driver: truck on TEM, hazards, radar, ustas light up, route from nearest -->
+      <g class="scn s-drv">
+        <g transform="translate(300 152)"><circle class="radar" r="70" style="--d:0s"/><circle class="radar" r="70" style="--d:1.2s"/></g>
+        <g transform="translate(200 126)"><circle class="ping" r="10" style="--d:0.2s"/><circle class="pb" r="10" style="--d:0.2s"/><use href="#i-wrench" x="-5.5" y="-5.5" width="11" height="11" class="pi" style="--d:0.2s"/></g><g transform="translate(366 120)"><circle class="ping" r="10" style="--d:0.6s"/><circle class="pb" r="10" style="--d:0.6s"/><use href="#i-wrench" x="-5.5" y="-5.5" width="11" height="11" class="pi" style="--d:0.6s"/></g><g transform="translate(362 238)"><circle class="ping" r="10" style="--d:1.4s"/><circle class="pb" r="10" style="--d:1.4s"/><use href="#i-wrench" x="-5.5" y="-5.5" width="11" height="11" class="pi" style="--d:1.4s"/></g>
+        <path class="route rc" pathLength="100" d="M250 222C252 200 268 186 290 172"/><path class="route" pathLength="100" d="M250 222C252 200 268 186 290 172"/>
+        <g transform="translate(250 232)"><circle class="ping" r="10" style="--d:1.0s"/><circle class="pb" r="10" style="--d:1.0s"/><use href="#i-wrench" x="-5.5" y="-5.5" width="11" height="11" class="pi" style="--d:1.0s"/></g>
+        <g transform="translate(250 232)"><g class="eta"><rect x="13" y="-10" width="36" height="20" rx="6" fill="#201d18"/><text x="31" y="4" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="10.5" fill="#faf8f3">4 dk</text></g></g>
+        <g transform="translate(248 168)"><path d="M0-10L8 4H-8Z" fill="#faf8f3" stroke="#d6531c" stroke-width="2" stroke-linejoin="round"/></g>
+        <g transform="translate(300 167) rotate(-4)"><ellipse cx="-5" cy="1.5" rx="36" ry="3" fill="#201d18" opacity=".18"/>
+<rect x="-40" y="-25" width="47" height="20" rx="2.5" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+<rect x="-40" y="-10" width="47" height="3" fill="#d6531c"/>
+<rect x="-41" y="-5.5" width="71" height="3" rx="1" fill="#201d18"/>
+<path d="M9-5V-21a2 2 0 0 1 2-2h11l7 9v9z" fill="#201d18"/>
+<path d="M19.5-20.5h2.5l5 6.5h-7.5z" fill="#c9c2b3"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1.2"><circle cx="-34" cy="-1" r="3.6"/><circle cx="-26.5" cy="-1" r="3.6"/><circle cx="12" cy="-1" r="3.6"/><circle cx="24" cy="-1" r="3.6"/></g>
+<g class="haz"><circle cx="-41" cy="-9" r="6" fill="#d6531c" opacity=".28"/><circle cx="-41" cy="-9" r="2.4" fill="#d6531c"/><circle cx="29.5" cy="-10" r="6" fill="#d6531c" opacity=".28"/><circle cx="29.5" cy="-10" r="2.4" fill="#d6531c"/></g></g>
+      </g>
+      <!-- usta · sadece tamir: workshop, roller door, service van to broken truck -->
+      <g class="scn s-ust" data-still-t="4.6">
+        <path d="M81 262L84 282C120 278 160 286 184 292C170 246 175 206 168 162C182 164 190 165 196 165" fill="none" stroke="#201d18" stroke-opacity=".3" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>
+        <path class="p-van" d="M81 262L84 282C120 278 160 286 184 292C170 246 175 206 168 162C182 164 190 165 196 165" fill="none"/>
+        <g transform="translate(30 212)">
+          <rect x="-6" y="52" width="100" height="9" rx="3" fill="#ddd6c6"/>
+          <rect x="0" y="14" width="88" height="42" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+          <path d="M-4 16L10 4H78L92 16Z" fill="#201d18"/>
+          <rect x="12" y="-9" width="64" height="14" rx="3" fill="#d6531c"/>
+          <text x="44" y="1" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="7.6" letter-spacing=".4" fill="#fff">USTA ATÖLYESİ</text>
+          <rect x="8" y="24" width="18" height="12" rx="1" fill="#c9c2b3" stroke="#201d18" stroke-width="1.4"/>
+          <rect x="34" y="24" width="36" height="32" fill="#201d18"/>
+          <use href="#i-wrench" x="45" y="34" width="14" height="14" style="color:#7a7468"/>
+          <g class="shutter"><rect x="34" y="24" width="36" height="32" fill="#ddd6c6" stroke="#c9c2b3"/><path d="M34 29h36M34 34h36M34 39h36M34 44h36M34 49h36" stroke="#c9c2b3"/></g>
+        </g>
+        <g transform="translate(250 167) rotate(-3)"><ellipse cx="-5" cy="1.5" rx="36" ry="3" fill="#201d18" opacity=".18"/>
+<rect x="-40" y="-25" width="47" height="20" rx="2.5" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+<rect x="-40" y="-10" width="47" height="3" fill="#d6531c"/>
+<rect x="-41" y="-5.5" width="71" height="3" rx="1" fill="#201d18"/>
+<path d="M9-5V-21a2 2 0 0 1 2-2h11l7 9v9z" fill="#201d18"/>
+<path d="M19.5-20.5h2.5l5 6.5h-7.5z" fill="#c9c2b3"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1.2"><circle cx="-34" cy="-1" r="3.6"/><circle cx="-26.5" cy="-1" r="3.6"/><circle cx="12" cy="-1" r="3.6"/><circle cx="24" cy="-1" r="3.6"/></g>
+<g class="haz"><circle cx="-41" cy="-9" r="6" fill="#d6531c" opacity=".28"/><circle cx="-41" cy="-9" r="2.4" fill="#d6531c"/><circle cx="29.5" cy="-10" r="6" fill="#d6531c" opacity=".28"/><circle cx="29.5" cy="-10" r="2.4" fill="#d6531c"/></g>
+          <g class="smoke" fill="#c9c2b3"><circle cx="18" cy="-28" r="3.5" style="--d:0s"/><circle cx="21" cy="-28" r="3" style="--d:.8s"/><circle cx="16" cy="-28" r="3.2" style="--d:1.6s"/></g></g>
+        <g transform="translate(258 128)"><g class="popper" data-k="earn"><rect x="-44" y="-13" width="88" height="26" rx="13" fill="#201d18"/><path d="M-5 13L0 19 5 13Z" fill="#201d18"/><circle cx="-31" r="8" fill="#1f9d63"/><path d="M-35 0l3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="6" y="4.5" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="12" fill="#faf8f3">+₺1.800</text></g></g>
+        <g class="mv" data-p="p-van" data-lead=".8" data-dur="3.6" data-cycle="6.5" data-still=".72" data-fin=".5" data-pop="earn">
+          <ellipse cy="1.2" rx="13" ry="2.2" fill="#201d18" opacity=".2"/>
+          <path d="M-12 0V-11a1.5 1.5 0 0 1 1.5-1.5H5l7 6.5V0z" fill="#faf8f3" stroke="#201d18" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M5.5-11.5l5.2 5H5.5z" fill="#c9c2b3"/><rect x="-12" y="-6" width="24" height="2.4" fill="#d6531c"/>
+          <rect class="beacon" x="-5" y="-15.5" width="6" height="3" rx="1" fill="#d6531c"/>
+          <g fill="#201d18" stroke="#faf8f3" stroke-width="1"><circle cx="-7" cy="0" r="2.7"/><circle cx="6.5" cy="0" r="2.7"/></g>
+        </g>
+      </g>
+      <!-- usta · sadece çekici: tow truck leaves its garage, hooks the broken truck, tows it away -->
+      <g class="scn s-tw" data-still-t="2.6">
+        <path d="M270 146C258 148 244 150 238 156C234 162 238 165 246 165 C290 166 330 163 372 158" fill="none" stroke="#201d18" stroke-opacity=".3" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>
+        <path class="p-twa" d="M270 146C258 148 244 150 238 156C234 162 238 165 246 165" fill="none"/><path class="p-twb" d="M246 165C290 166 330 163 372 158" fill="none"/>
+        <g transform="translate(262 116)">
+          <rect x="-2" y="31" width="78" height="5" rx="2" fill="#ddd6c6"/>
+          <rect x="0" y="2" width="72" height="30" fill="#faf8f3" stroke="#201d18" stroke-width="1.6"/>
+          <rect x="-2" y="-1" width="76" height="5" fill="#201d18"/>
+          <rect x="3" y="12" width="20" height="20" fill="#201d18"/>
+          <g class="shutter"><rect x="3" y="12" width="20" height="20" fill="#ddd6c6" stroke="#c9c2b3"/><path d="M3 16h20M3 20h20M3 24h20M3 28h20" stroke="#c9c2b3"/></g>
+          <rect x="28" y="9" width="40" height="12" rx="3" fill="#d6531c"/>
+          <text x="48" y="18" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="7.6" letter-spacing=".5" fill="#fff">ÇEKİCİ</text>
+          <rect x="30" y="24" width="10" height="6" rx="1" fill="#c9c2b3"/><rect x="44" y="24" width="10" height="6" rx="1" fill="#c9c2b3"/><rect x="58" y="24" width="8" height="6" rx="1" fill="#c9c2b3"/>
+        </g>
+        <g class="vz" data-vis="0,3"><g transform="translate(198 167)"><ellipse cx="-5" cy="1.5" rx="36" ry="3" fill="#201d18" opacity=".18"/>
+<rect x="-40" y="-25" width="47" height="20" rx="2.5" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+<rect x="-40" y="-10" width="47" height="3" fill="#d6531c"/>
+<rect x="-41" y="-5.5" width="71" height="3" rx="1" fill="#201d18"/>
+<path d="M9-5V-21a2 2 0 0 1 2-2h11l7 9v9z" fill="#201d18"/>
+<path d="M19.5-20.5h2.5l5 6.5h-7.5z" fill="#c9c2b3"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1.2"><circle cx="-34" cy="-1" r="3.6"/><circle cx="-26.5" cy="-1" r="3.6"/><circle cx="12" cy="-1" r="3.6"/><circle cx="24" cy="-1" r="3.6"/></g>
+<g class="haz"><circle cx="-41" cy="-9" r="6" fill="#d6531c" opacity=".28"/><circle cx="-41" cy="-9" r="2.4" fill="#d6531c"/><circle cx="29.5" cy="-10" r="6" fill="#d6531c" opacity=".28"/><circle cx="29.5" cy="-10" r="2.4" fill="#d6531c"/></g><g class="smoke" fill="#c9c2b3"><circle cx="18" cy="-28" r="3.5" style="--d:0s"/><circle cx="21" cy="-28" r="3" style="--d:.8s"/><circle cx="16" cy="-28" r="3.2" style="--d:1.6s"/></g></g></g>
+        <g class="vz" data-vis="2.3,3.1"><g transform="translate(228 152)"><circle r="9" fill="#1f9d63" stroke="#faf8f3" stroke-width="2"/><path d="M-4 0l3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+        <g class="mv" data-p="p-twa" data-lead=".5" data-dur="1.8" data-cycle="7.5" data-vis="0,3"><ellipse cy="1.2" rx="15" ry="2.2" fill="#201d18" opacity=".2"/>
+<rect x="-15" y="-7" width="19" height="5" rx="1" fill="#d6531c"/>
+<path d="M-13-7l-5-8M-18-15v4" stroke="#201d18" stroke-width="2" stroke-linecap="round" fill="none"/>
+<path d="M4-2V-12a1.5 1.5 0 0 1 1.5-1.5H10l5 6V-2z" fill="#201d18"/><path d="M10-12.5l3.6 4.5H10z" fill="#c9c2b3"/>
+<rect class="beacon" x="5.5" y="-16" width="4" height="2.6" rx="1" fill="#d6531c"/>
+<rect x="-16" y="-3" width="32" height="2.4" rx="1" fill="#201d18"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1"><circle cx="-9" cy="0" r="2.8"/><circle cx="9" cy="0" r="2.8"/></g></g>
+        <g class="mv" data-p="p-twb" data-lead="3" data-dur="3" data-cycle="7.5" data-vis="3,7.5" data-pop="earn">
+          <g transform="translate(-48 -2) rotate(-5 30 -2)"><ellipse cx="-5" cy="1.5" rx="36" ry="3" fill="#201d18" opacity=".18"/>
+<rect x="-40" y="-25" width="47" height="20" rx="2.5" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+<rect x="-40" y="-10" width="47" height="3" fill="#d6531c"/>
+<rect x="-41" y="-5.5" width="71" height="3" rx="1" fill="#201d18"/>
+<path d="M9-5V-21a2 2 0 0 1 2-2h11l7 9v9z" fill="#201d18"/>
+<path d="M19.5-20.5h2.5l5 6.5h-7.5z" fill="#c9c2b3"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1.2"><circle cx="-34" cy="-1" r="3.6"/><circle cx="-26.5" cy="-1" r="3.6"/><circle cx="12" cy="-1" r="3.6"/><circle cx="24" cy="-1" r="3.6"/></g>
+<g class="haz"><circle cx="-41" cy="-9" r="6" fill="#d6531c" opacity=".28"/><circle cx="-41" cy="-9" r="2.4" fill="#d6531c"/><circle cx="29.5" cy="-10" r="6" fill="#d6531c" opacity=".28"/><circle cx="29.5" cy="-10" r="2.4" fill="#d6531c"/></g></g>
+          <path d="M-18-14L-19-9" stroke="#201d18" stroke-width="1.6" stroke-linecap="round"/>
+          <ellipse cy="1.2" rx="15" ry="2.2" fill="#201d18" opacity=".2"/>
+<rect x="-15" y="-7" width="19" height="5" rx="1" fill="#d6531c"/>
+<path d="M-13-7l-5-8M-18-15v4" stroke="#201d18" stroke-width="2" stroke-linecap="round" fill="none"/>
+<path d="M4-2V-12a1.5 1.5 0 0 1 1.5-1.5H10l5 6V-2z" fill="#201d18"/><path d="M10-12.5l3.6 4.5H10z" fill="#c9c2b3"/>
+<rect class="beacon" x="5.5" y="-16" width="4" height="2.6" rx="1" fill="#d6531c"/>
+<rect x="-16" y="-3" width="32" height="2.4" rx="1" fill="#201d18"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1"><circle cx="-9" cy="0" r="2.8"/><circle cx="9" cy="0" r="2.8"/></g>
+        </g>
+        <g transform="translate(332 122)"><g class="popper" data-k="earn"><rect x="-44" y="-13" width="88" height="26" rx="13" fill="#201d18"/><path d="M-5 13L0 19 5 13Z" fill="#201d18"/><circle cx="-31" r="8" fill="#1f9d63"/><path d="M-35 0l3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="6" y="4.5" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="12" fill="#faf8f3">+₺2.400</text></g></g>
+      </g>
+      <!-- usta · tamir + çekici: workshop sends a service van and a tow truck -->
+      <g class="scn s-both" data-still-t="4.6">
+        <path d="M81 262L84 282C120 278 160 286 184 292C170 246 175 206 168 162C182 164 190 165 196 165" fill="none" stroke="#201d18" stroke-opacity=".3" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/><path d="M44 270L46 284C96 280 150 284 195 292C232 298 262 302 292 302" fill="none" stroke="#201d18" stroke-opacity=".3" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>
+        <path class="p-van" d="M81 262L84 282C120 278 160 286 184 292C170 246 175 206 168 162C182 164 190 165 196 165" fill="none"/><path class="p-tb2" d="M44 270L46 284C96 280 150 284 195 292C232 298 262 302 292 302" fill="none"/>
+        <g transform="translate(30 212)">
+          <rect x="-6" y="52" width="100" height="9" rx="3" fill="#ddd6c6"/>
+          <rect x="0" y="14" width="88" height="42" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+          <path d="M-4 16L10 4H78L92 16Z" fill="#201d18"/>
+          <rect x="12" y="-9" width="64" height="14" rx="3" fill="#d6531c"/>
+          <text x="44" y="1" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="7.6" letter-spacing=".4" fill="#fff">USTA ATÖLYESİ</text>
+          <rect x="8" y="24" width="18" height="12" rx="1" fill="#c9c2b3" stroke="#201d18" stroke-width="1.4"/>
+          <rect x="34" y="24" width="36" height="32" fill="#201d18"/>
+          <use href="#i-wrench" x="45" y="34" width="14" height="14" style="color:#7a7468"/>
+          <g class="shutter"><rect x="34" y="24" width="36" height="32" fill="#ddd6c6" stroke="#c9c2b3"/><path d="M34 29h36M34 34h36M34 39h36M34 44h36M34 49h36" stroke="#c9c2b3"/></g>
+        </g>
+        <g transform="translate(250 167) rotate(-3)"><ellipse cx="-5" cy="1.5" rx="36" ry="3" fill="#201d18" opacity=".18"/>
+<rect x="-40" y="-25" width="47" height="20" rx="2.5" fill="#faf8f3" stroke="#201d18" stroke-width="1.8"/>
+<rect x="-40" y="-10" width="47" height="3" fill="#d6531c"/>
+<rect x="-41" y="-5.5" width="71" height="3" rx="1" fill="#201d18"/>
+<path d="M9-5V-21a2 2 0 0 1 2-2h11l7 9v9z" fill="#201d18"/>
+<path d="M19.5-20.5h2.5l5 6.5h-7.5z" fill="#c9c2b3"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1.2"><circle cx="-34" cy="-1" r="3.6"/><circle cx="-26.5" cy="-1" r="3.6"/><circle cx="12" cy="-1" r="3.6"/><circle cx="24" cy="-1" r="3.6"/></g>
+<g class="haz"><circle cx="-41" cy="-9" r="6" fill="#d6531c" opacity=".28"/><circle cx="-41" cy="-9" r="2.4" fill="#d6531c"/><circle cx="29.5" cy="-10" r="6" fill="#d6531c" opacity=".28"/><circle cx="29.5" cy="-10" r="2.4" fill="#d6531c"/></g><g class="smoke" fill="#c9c2b3"><circle cx="18" cy="-28" r="3.5" style="--d:0s"/><circle cx="21" cy="-28" r="3" style="--d:.8s"/><circle cx="16" cy="-28" r="3.2" style="--d:1.6s"/></g></g>
+        <g transform="translate(316 300)"><circle class="ping" cy="-16" r="9" style="--d:0.4s"/><path d="M0 0C-7-8-9-12-9-16a9 9 0 0 1 18 0c0 4-2 8-9 16z" fill="#d6531c" stroke="#faf8f3" stroke-width="2"/><text x="0" y="-12" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="12" fill="#fff">!</text></g>
+        <g transform="translate(258 128)"><g class="popper" data-k="earn"><rect x="-44" y="-13" width="88" height="26" rx="13" fill="#201d18"/><path d="M-5 13L0 19 5 13Z" fill="#201d18"/><circle cx="-31" r="8" fill="#1f9d63"/><path d="M-35 0l3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="6" y="4.5" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="12" fill="#faf8f3">+₺1.800</text></g></g>
+        <g transform="translate(316 262)"><g class="popper" data-k="earn2"><rect x="-44" y="-13" width="88" height="26" rx="13" fill="#201d18"/><path d="M-5 13L0 19 5 13Z" fill="#201d18"/><circle cx="-31" r="8" fill="#1f9d63"/><path d="M-35 0l3 3 5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="6" y="4.5" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="12" fill="#faf8f3">+₺2.400</text></g></g>
+        <g class="mv" data-p="p-van" data-lead=".8" data-dur="3.6" data-cycle="6.5" data-still=".72" data-fin=".5" data-pop="earn">
+          <ellipse cy="1.2" rx="13" ry="2.2" fill="#201d18" opacity=".2"/>
+          <path d="M-12 0V-11a1.5 1.5 0 0 1 1.5-1.5H5l7 6.5V0z" fill="#faf8f3" stroke="#201d18" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M5.5-11.5l5.2 5H5.5z" fill="#c9c2b3"/><rect x="-12" y="-6" width="24" height="2.4" fill="#d6531c"/>
+          <rect class="beacon" x="-5" y="-15.5" width="6" height="3" rx="1" fill="#d6531c"/>
+          <g fill="#201d18" stroke="#faf8f3" stroke-width="1"><circle cx="-7" cy="0" r="2.7"/><circle cx="6.5" cy="0" r="2.7"/></g>
+        </g>
+        <g class="mv" data-p="p-tb2" data-lead="1.2" data-dur="3.4" data-cycle="6.5" data-pop="earn2"><ellipse cy="1.2" rx="15" ry="2.2" fill="#201d18" opacity=".2"/>
+<rect x="-15" y="-7" width="19" height="5" rx="1" fill="#d6531c"/>
+<path d="M-13-7l-5-8M-18-15v4" stroke="#201d18" stroke-width="2" stroke-linecap="round" fill="none"/>
+<path d="M4-2V-12a1.5 1.5 0 0 1 1.5-1.5H10l5 6V-2z" fill="#201d18"/><path d="M10-12.5l3.6 4.5H10z" fill="#c9c2b3"/>
+<rect class="beacon" x="5.5" y="-16" width="4" height="2.6" rx="1" fill="#d6531c"/>
+<rect x="-16" y="-3" width="32" height="2.4" rx="1" fill="#201d18"/>
+<g fill="#201d18" stroke="#faf8f3" stroke-width="1"><circle cx="-9" cy="0" r="2.8"/><circle cx="9" cy="0" r="2.8"/></g></g>
+      </g>
+    </svg>
+    <div class="langbar" role="group" aria-label="Dil">
+      <button aria-pressed="true" data-l="tr">Türkçe</button><button aria-pressed="false" data-l="en">English</button><button aria-pressed="false" data-l="ar">العربية</button><button aria-pressed="false" data-l="ru">Русский</button><button aria-pressed="false" data-l="fa">فارسی</button>
+    </div>
+    <div class="logo-card intro-card" data-mark="wm" role="img" aria-label="Usta Çağır"></div>
+    <div class="maprow" style="top:328px"><span class="pill pilot-pill"><span class="live"></span><span data-t="pilot">Türkiye genelinde yol yardımı</span></span><span class="pill scene-cap"><span class="live"></span><span class="sc-tx"></span></span></div>
+    <div class="sheet" style="top:384px" id="wsheet">
+      <div class="grab"></div>
+      <div class="sheet-body" style="padding-bottom:16px">
+        <h2 class="h1" data-t="tag">Tır arızası mı? Hızla çözülür.</h2>
+        <p class="cap" style="margin:6px 0 18px;font-size:14px" data-t="sub">Yolda kaldığınızda en yakın usta bir dokunuşla.</p>
+        <div class="eyebrow" data-t="who">Kimsiniz?</div>
+        <div class="rtiles" role="group" aria-label="Rol">
+          <button class="rtile" aria-pressed="false" data-r="0"><span class="tile"><i class="ic" data-i="truck"></i></span><span class="ck"><i class="ic" data-i="check"></i></span><span class="t" data-t="t1">Sürücü</span><span class="s" data-t="t1s">Arızada yardım çağırın</span></button>
+          <button class="rtile" aria-pressed="false" data-r="1"><span class="tile"><i class="ic" data-i="wrench"></i></span><span class="ck"><i class="ic" data-i="check"></i></span><span class="t" data-t="t2">Usta</span><span class="s" data-t="t2s">Tamir veya çekici işleri alın</span></button>
+        </div>
+        <div class="usvc"><div class="usvc-in">
+          <div class="eyebrow" data-t="svcq">Ne hizmet veriyorsunuz?</div>
+          <div class="svc" role="group" aria-label="Hizmet türü">
+            <button aria-pressed="false" data-s="fix" tabindex="-1"><span class="ics"><i class="ic" data-i="wrench"></i></span><span data-t="o1">Sadece tamir</span></button>
+            <button aria-pressed="false" data-s="tow" tabindex="-1"><span class="ics"><i class="ic" data-i="tow"></i></span><span data-t="o2">Sadece çekici</span></button>
+            <button aria-pressed="false" data-s="both" tabindex="-1"><span class="ics"><i class="ic" data-i="wrench"></i><i class="ic" data-i="tow"></i></span><span data-t="o3">Tamir + çekici</span></button>
+          </div>
+        </div></div>
+        <button class="btn btn-primary btn-lg btn-block wcta" disabled><span class="wcta-tx">Bir rol seçin</span><i class="ic" data-i="arrow"></i></button>
+        <p class="cap" style="text-align:center;margin-top:12px"><a class="lnk" href="#" data-t="fleet">Filo yöneticisi misiniz? Filo paneli web’de — hesap talep edin</a></p>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================= 7 LOGIN ================= -->
+<section class="shot" id="s7">
+  <div class="shot-cap"><span class="n">07</span><div>
+    <h3>Giriş · telefonla</h3>
+    <p>Harita arkada, panel önde: uygulamanın geri kalanıyla aynı dil. Telefon birincil (SMS kodu), e-posta ikincil. Karşılamada seçilen rol üstte çip olarak, tek dokunuşla değişir.</p>
+    <span class="try">Dene: numarayı sil/yaz · kod gönder · rolü değiştir</span></div></div>
+  <div class="phone"><div class="scr" id="login">
+    <svg class="map" viewBox="200 120 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#worldL"/><use href="#dot-mech" x="290" y="300"/><use href="#dot-mech" x="520" y="250"/><use href="#dot-mech" x="470" y="370"/></svg>
+    <div class="topbar"><button class="fab" aria-label="Geri"><i class="ic" data-i="back"></i></button><span class="spacer"></span><button class="lang" aria-label="Dil: Türkçe"><i class="ic" data-i="globe"></i>TR<i class="ic" data-i="chevDown"></i></button></div>
+    <div class="toast"><i class="ic" data-i="check"></i><span></span></div>
+    <div class="sheet" style="top:196px">
+      <div class="grab"></div>
+      <div class="sheet-body">
+        <div class="step-row"><span class="role-chip"><span class="tile" id="roleIc"><i class="ic" data-i="truck"></i></span><span id="roleTx">Sürücü olarak</span></span><button class="btn btn-ghost btn-sm" id="roleSwap">Değiştir</button></div>
+        <h2 class="h1" style="margin-top:18px">Telefonunuzla giriş yapın</h2>
+        <p class="cap" style="font-size:14px;margin-top:6px">Size SMS ile 6 haneli bir kod göndereceğiz.</p>
+        <div class="field" style="margin-top:20px"><label for="ph">Cep telefonu</label>
+          <div class="inp big" id="phWrap"><span class="cc"><b>TR</b>+90</span><input id="ph" inputmode="numeric" autocomplete="tel-national" value="532 418 07 55" aria-describedby="phErr"></div>
+          <div class="err-msg" id="phErr" hidden><i class="ic" data-i="alert"></i>Cep numarası 5 ile başlamalı (5xx xxx xx xx).</div></div>
+        <button class="btn btn-primary btn-lg btn-block" id="sendCode" style="margin-top:16px">Kod gönder <i class="ic" data-i="arrow"></i></button>
+        <div class="or">veya</div>
+        <button class="btn btn-secondary btn-lg btn-block"><i class="ic" data-i="mail"></i>E-posta ile giriş</button>
+        <p class="cap" style="text-align:center;margin-top:18px;font-size:14px">Hesabınız yok mu? <a class="lnk" href="#s9">Kayıt olun</a></p>
+        <p class="cap" style="text-align:center;margin-top:10px;font-size:12px">Devam ederek <a class="lnk">Kullanım Koşulları</a> ve <a class="lnk">KVKK Aydınlatma Metni</a>’ni kabul etmiş olursunuz.</p>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================= 8 OTP ================= -->
+<section class="shot" id="s8">
+  <div class="shot-cap"><span class="n">08</span><div>
+    <h3>SMS kodu · otomatik ilerleme</h3>
+    <p>6 kutu; her rakamda bir sonrakine geçer, 6. rakamda kendiliğinden doğrular. Tuş takımı başparmak altında. Hatalı kodda kutular kırmızı olur ve sallanır.</p>
+    <div class="mini-seg" role="group" aria-label="Durum"><button aria-pressed="true" data-o="ok">Normal</button><button aria-pressed="false" data-o="err">Hatalı kod</button></div>
+    <span class="try" style="margin-left:6px">Demo kodu: 482915</span></div></div>
+  <div class="phone"><div class="scr" id="otpScr">
+    <svg class="map" viewBox="200 120 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#worldL"/><use href="#dot-mech" x="290" y="300"/><use href="#dot-mech" x="520" y="250"/><use href="#dot-mech" x="470" y="370"/></svg>
+    <div class="topbar"><button class="fab" aria-label="Geri"><i class="ic" data-i="back"></i></button><span class="spacer"></span><button class="lang" aria-label="Dil: Türkçe"><i class="ic" data-i="globe"></i>TR<i class="ic" data-i="chevDown"></i></button></div>
+    <div class="toast"><i class="ic" data-i="check"></i><span></span></div>
+    <div class="sheet" style="top:150px">
+      <div class="grab"></div>
+      <div class="sheet-body">
+        <div class="prog" style="--n:3"><span class="on"></span><span class="now"></span><span></span></div>
+        <div class="prog-l"><span>Telefon</span><b>Kod</b><span>Profil</span></div>
+        <h2 class="h1" style="margin-top:16px">SMS kodunu girin</h2>
+        <p class="cap" style="font-size:14px;margin-top:6px"><b style="color:var(--ink)" id="otpPh">+90 532 418 07 55</b> numarasına gönderdik. <a class="lnk" href="#s7">Değiştir</a></p>
+        <div class="otp" id="otp"><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span><span class="box"></span><input id="otpIn" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6 haneli SMS kodu"></div>
+        <div class="otp-msg" id="otpMsg" aria-live="polite"></div>
+        <div class="step-row"><span class="cap" style="font-size:14px">Kod gelmedi mi?</span><button class="btn btn-ghost btn-sm" id="resend" disabled>Tekrar gönder 0:42</button></div>
+      </div>
+    </div>
+    <div class="kp" id="kp"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><span></span><button data-k="0">0</button><button class="fn" data-k="del" aria-label="Sil"><i class="ic" data-i="backspace"></i></button></div>
+  </div></div>
+</section>
+
+<!-- ================= 9 SIGN UP ================= -->
+<section class="shot" id="s9">
+  <div class="shot-cap"><span class="n">09</span><div>
+    <h3>Kayıt · profil</h3>
+    <p>Telefon doğrulandıktan sonra tek ekran. Sürücü: TR plaka görünümlü alan, filo şoförüyse davet kodu. Usta: hizmetler, yarıçap, belge. KVKK onayı olmadan buton pasif.</p>
+    <span class="try">Dene: Sürücü/Usta · filo anahtarı · plaka · KVKK</span></div></div>
+  <div class="phone"><div class="scr" id="signup">
+    <svg class="map" viewBox="200 120 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#worldL"/><use href="#dot-mech" x="290" y="300"/><use href="#dot-mech" x="520" y="250"/><use href="#dot-mech" x="470" y="370"/></svg>
+    <div class="topbar"><button class="fab" aria-label="Geri"><i class="ic" data-i="back"></i></button><span class="spacer"></span><button class="lang" aria-label="Dil: Türkçe"><i class="ic" data-i="globe"></i>TR<i class="ic" data-i="chevDown"></i></button></div>
+    <div class="toast"><i class="ic" data-i="check"></i><span></span></div>
+    <div class="sheet" style="top:104px">
+      <div class="grab"></div>
+      <div class="sheet-body">
+        <div class="prog" style="--n:3"><span class="on"></span><span class="on"></span><span class="now"></span></div>
+        <div class="prog-l"><span>Telefon</span><span>Kod</span><b>Profil</b></div>
+        <h2 class="h1" style="margin-top:14px">Profilinizi tamamlayın</h2>
+        <div class="tabs" id="suTabs" role="group" aria-label="Hesap türü"><button aria-pressed="true" data-p="drv"><i class="ic" data-i="truck"></i>Sürücü</button><button aria-pressed="false" data-p="ust"><i class="ic" data-i="wrench"></i>Usta</button></div>
+        <div class="pane" id="p-drv">
+          <div class="field" style="margin-top:16px"><label>Ad soyad</label><div class="inp"><i class="ic" data-i="user"></i><input value="Ahmet Yılmaz" autocomplete="name"></div></div>
+          <div class="field"><label>Telefon</label><div class="inp" style="background:var(--panel)"><i class="ic" data-i="phone"></i><input value="+90 532 418 07 55" readonly><span class="tag sig"><i class="ic" data-i="check"></i>Doğrulandı</span></div></div>
+          <div class="field"><label for="plate">Plaka</label><div class="plate-inp valid" id="plateW"><span class="eu">TR</span><input id="plate" value="34 ABC 123" maxlength="10" autocapitalize="characters" spellcheck="false"><span class="ok-ic"><i class="ic" data-i="check"></i></span></div>
+            <p class="cap" style="margin-top:6px">Usta ve çekici aracınızı bu plakayla tanır.</p></div>
+          <button class="tg-row" id="fleetTg" role="switch" aria-checked="false"><span class="tile" style="background:var(--paper);width:40px;height:40px;font-size:20px"><i class="ic" data-i="users"></i></span><span><span class="val" style="font-size:15px;display:block">Filo şoförüyüm</span><span class="cap">Tamirleri filo yönetiminiz onaylar ve öder.</span></span><span class="tg-sw"></span></button>
+          <div class="field" id="fleetF" hidden style="margin-top:12px"><label>Filo davet kodu</label><div class="inp"><i class="ic" data-i="users"></i><input value="ANL-7K2Q" style="font-family:var(--mono);font-weight:600;text-transform:uppercase"><span class="tag sig">Anadolu Lojistik</span></div>
+            <p class="cap" style="margin-top:6px">Sizden ücret alınmaz — ödemeyi filo yapar.</p></div>
+        </div>
+        <div class="pane" id="p-ust" hidden>
+          <div class="field" style="margin-top:16px"><label>Ad soyad</label><div class="inp"><i class="ic" data-i="user"></i><input value="Kemal Aydın"></div></div>
+          <div class="field"><label>Verdiğiniz hizmetler</label><div class="chips" id="svc"><button class="chip" aria-pressed="true"><i class="ic" data-i="elec"></i>Elektrik</button><button class="chip" aria-pressed="false"><i class="ic" data-i="engine"></i>Motor</button><button class="chip" aria-pressed="true"><i class="ic" data-i="brake"></i>Fren</button><button class="chip" aria-pressed="false"><i class="ic" data-i="tire"></i>Lastik</button><button class="chip" aria-pressed="false"><i class="ic" data-i="fuel"></i>Yakıt/Dizel</button><button class="chip" aria-pressed="false"><i class="ic" data-i="gear"></i>Şanzıman</button><button class="chip" aria-pressed="false"><i class="ic" data-i="trailer"></i>Dorse</button><button class="chip" aria-pressed="false"><i class="ic" data-i="reefer"></i>Frigo</button></div></div>
+          <div class="field"><label style="display:flex;justify-content:space-between">Hizmet yarıçapı <b class="num" id="rv">25 km</b></label><input type="range" class="rng" id="rad" min="5" max="60" step="5" value="25" aria-label="Hizmet yarıçapı"><div class="range-l"><span>5 km</span><span>60 km</span></div></div>
+          <div class="field"><label>Yerinde tamir yapıyor musunuz?</label><div class="seg" style="margin-top:0"><button aria-pressed="true">Evet, yerinde</button><button aria-pressed="false">Sadece atölye</button></div></div>
+          <div class="upl" style="margin-top:14px"><span class="tile"><i class="ic" data-i="upload"></i></span><span><span class="val" style="font-size:15px;display:block">MYK / ustalık belgesi</span><span class="cap">Fotoğraf veya PDF</span></span><button class="btn btn-secondary btn-sm" style="margin-inline-start:auto">Yükle</button></div>
+        </div>
+        <div style="margin-top:16px;border-top:1px solid var(--panelLine);padding-top:6px">
+          <label class="cb"><input type="checkbox"><span class="bx"><i class="ic" data-i="check"></i></span><span>Kampanya ve bilgilendirme SMS’leri almak istiyorum (isteğe bağlı).</span></label>
+        </div>
+      </div>
+      <div class="sheet-foot" style="padding-top:4px"><label class="cb" style="padding:8px 0 10px"><input type="checkbox" id="kvkk"><span class="bx"><i class="ic" data-i="check"></i></span><span><a class="lnk">KVKK Aydınlatma Metni</a>’ni okudum; kişisel verilerimin hizmet için işlenmesini kabul ediyorum. <b style="color:var(--ink)">Zorunlu</b></span></label><div class="cap" id="kvkkHint" hidden></div><button class="btn btn-primary btn-lg btn-block" id="create" disabled>Hesabı oluştur</button></div>
+    </div>
+  </div></div>
+</section>
+
+</main>
+<div class="sec-title"><span class="kicker">Bölüm 2 · 02–06</span><h2>Sürücü ve usta akışı</h2></div>
+<div class="row">
+<!-- ================= 2 DRIVER HOME ================= -->
+<section class="shot" id="s2">
+  <div class="shot-cap"><span class="n">02</span><div>
+    <h3>Sürücü ana ekran · yardım iste</h3>
+    <p>Harita tam ekran, kamyon pini ortada. Panelde adımlar doğru sırada; zorunlu iki seçim yapılmadan “Yardım iste” pasif. CTA her zaman başparmak altında sabit.</p>
+    <span class="try">Dene: arıza + durum seç · tutamaca dokun</span></div></div>
+  <div class="phone"><div class="scr" id="home">
+    <svg class="map" viewBox="230 150 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <use href="#worldL"/>
+      <use href="#dot-mech" x="290" y="300"/><use href="#dot-mech" x="575" y="296"/>
+      <circle cx="425" cy="330" r="44" fill="#d6531c" opacity=".1"/>
+      <circle cx="425" cy="330" r="44" fill="none" stroke="#d6531c" stroke-opacity=".4" stroke-width="1.5"/>
+      <use href="#pin-truck" x="425" y="330"/>
+      <g font-family="IBM Plex Sans" font-weight="600" font-size="13">
+        <rect x="455" y="276" width="140" height="30" rx="9" fill="#faf8f3" stroke="#ddd6c6"/>
+        <text x="467" y="296" fill="#7a7468">Aracınız</text><text x="527" y="296" fill="#201d18" font-family="IBM Plex Mono">34 ABC 123</text>
+      </g>
+    </svg>
+    <div class="topbar">
+      <button class="fab" aria-label="Menü"><i class="ic" data-i="menu"></i></button>
+      <span class="spacer"></span>
+      <button class="fab" aria-label="Geçmiş"><i class="ic" data-i="history"></i></button>
+      <button class="lang" aria-label="Dil: Türkçe"><i class="ic" data-i="globe"></i>TR<i class="ic" data-i="chevDown"></i></button>
+    </div>
+    <div class="maprow" style="top:212px">
+      <span class="pill"><span class="live"></span>6 usta yakında <span class="m">· ~12 dk</span></span>
+      <button class="fab" aria-label="Konumuma dön"><i class="ic" data-i="locate"></i></button>
+    </div>
+    <div class="toast"><i class="ic" data-i="check"></i><span></span></div>
+    <div class="sheet" style="top:272px" data-snap="272,112">
+      <div class="grab" role="button" aria-label="Paneli genişlet"></div>
+      <div class="sheet-body">
+        <div class="step-row" style="margin-bottom:14px">
+          <div><h2 class="h2">Yardım iste</h2><p class="cap"><span class="plate"><b>TR</b><span>34 ABC 123</span></span>&nbsp; Mercedes Actros 1845</p></div>
+          <button class="btn btn-secondary btn-sm" aria-label="Acil durum: 112'yi ara"><i class="ic" data-i="phone"></i>112</button>
+        </div>
+        <ol class="steps">
+          <li class="step done"><span class="dot"><b>1</b><i class="ic" data-i="check"></i></span>
+            <div class="step-row"><div><div class="eyebrow">Konum</div><div class="val">TEM Otoyolu, Gebze çıkışı</div><div class="cap">GPS · ±8 m · şimdi</div></div><button class="btn btn-ghost btn-sm">Değiştir</button></div></li>
+          <li class="step" id="st-cat"><span class="dot"><b>2</b><i class="ic" data-i="check"></i></span>
+            <div><div class="eyebrow" style="color:var(--ink)">Arıza ne?</div>
+              <div class="cats" role="group" aria-label="Arıza türü">
+                <button class="cat" aria-pressed="false"><i class="ic" data-i="elec"></i>Elektrik</button>
+                <button class="cat" aria-pressed="false"><i class="ic" data-i="engine"></i>Motor</button>
+                <button class="cat" aria-pressed="false"><i class="ic" data-i="brake"></i>Fren</button>
+                <button class="cat" aria-pressed="false"><i class="ic" data-i="tire"></i>Lastik</button>
+                <button class="cat" aria-pressed="false"><i class="ic" data-i="fuel"></i>Yakıt/Dizel</button>
+                <button class="cat" aria-pressed="false"><i class="ic" data-i="gear"></i>Şanzıman</button>
+                <button class="cat" aria-pressed="false"><i class="ic" data-i="trailer"></i>Dorse</button>
+                <button class="cat" aria-pressed="false"><i class="ic" data-i="reefer"></i>Frigo</button>
+              </div></div></li>
+          <li class="step" id="st-mob"><span class="dot"><b>3</b><i class="ic" data-i="check"></i></span>
+            <div><div class="eyebrow" style="color:var(--ink)">Araç hareket edebiliyor mu?</div>
+              <div class="seg" role="group" aria-label="Hareket">
+                <button aria-pressed="false" data-v="yes"><i class="ic" data-i="go"></i>Evet, gidiyor</button>
+                <button aria-pressed="false" data-v="no"><i class="ic" data-i="stop"></i>Hayır, kaldı</button>
+              </div>
+              <div class="tow" hidden>
+                <div class="eyebrow" style="margin-bottom:8px">Çekici de gerekli mi?</div>
+                <div class="chips" role="group">
+                  <button class="chip" aria-pressed="true" data-t="fix"><i class="ic" data-i="wrench"></i>Yerinde tamir</button>
+                  <button class="chip" aria-pressed="false" data-t="tow"><i class="ic" data-i="tow"></i>Çekici + tamir</button>
+                </div>
+                <p class="cap" style="margin-top:8px">Çekici ayrı bir iştir, ayrı fiyatla gelir.</p>
+              </div></div></li>
+          <li class="step opt"><span class="dot"><i class="ic" data-i="plus" style="display:block;font-size:16px"></i></span>
+            <div><div class="eyebrow">Ayrıntı ekle · isteğe bağlı</div>
+              <div class="chips" style="margin-top:10px">
+                <button class="btn btn-secondary btn-sm"><i class="ic" data-i="camera"></i>Fotoğraf</button>
+                <button class="btn btn-secondary btn-sm"><i class="ic" data-i="mic"></i>Sesli not</button>
+                <button class="btn btn-secondary btn-sm"><i class="ic" data-i="edit"></i>Yaz</button>
+              </div></div></li>
+        </ol>
+      </div>
+      <div class="sheet-foot">
+        <div class="cap" id="sum" style="margin-bottom:8px;display:flex;align-items:center;gap:6px;font-weight:500">Arıza türünü ve aracın durumunu seçin</div>
+        <button class="btn btn-primary btn-lg btn-block" id="cta" disabled>Yardım iste <i class="ic" data-i="arrow"></i></button>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================= 3 MATCHING ================= -->
+<section class="shot" id="s3">
+  <div class="shot-cap"><span class="n">03</span><div>
+    <h3>Eşleşme · fiyat aralığı onayı</h3>
+    <p>Aynı harita + panel. Arama halkası daralır, seçilen usta vurgulanır. Fiyat aralığı ekranın en büyük öğesi; filo şoförü için onay butonları yerine “filo onayı bekleniyor”.</p>
+    <div class="mini-seg" role="group" aria-label="Sürücü tipi"><button aria-pressed="true" data-mode="ind">Bireysel</button><button aria-pressed="false" data-mode="fleet">Filo şoförü</button></div></div></div>
+  <div class="phone"><div class="scr" id="match" data-mode="ind">
+    <svg class="map" viewBox="132 -60 585 1266" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <use href="#worldL"/>
+      <circle cx="425" cy="330" r="230" fill="#d6531c" fill-opacity=".05" stroke="#d6531c" stroke-opacity=".45" stroke-width="2.5" stroke-dasharray="8 10"/>
+      <circle cx="425" cy="330" r="40" fill="none" stroke="#d6531c" stroke-width="3"><animate attributeName="r" from="40" to="230" dur="2.6s" repeatCount="indefinite"/><animate attributeName="opacity" from=".6" to="0" dur="2.6s" repeatCount="indefinite"/></circle>
+      <use href="#dot-mech" transform="translate(290 210) scale(1.5)"/>
+      <use href="#dot-mech" transform="translate(300 480) scale(1.5)"/>
+      <use href="#dot-mech" transform="translate(560 470) scale(1.5)"/>
+      <path d="M610 250 595 336C520 340 470 335 425 330" fill="none" stroke="#201d18" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>
+      <use href="#pin-truck" transform="translate(425 330) scale(1.5)"/>
+      <use href="#pin-mech" transform="translate(610 250) scale(1.5)"/>
+      <g font-family="IBM Plex Sans" font-weight="600" font-size="20">
+        <rect x="396" y="136" width="196" height="44" rx="12" fill="#201d18"/>
+        <text x="414" y="165" fill="#faf8f3">Kemal Usta · 6,2 km</text>
+      </g>
+    </svg>
+    <div class="topbar">
+      <button class="fab" aria-label="Geri"><i class="ic" data-i="back"></i></button>
+      <span class="spacer"></span>
+      <button class="lang" aria-label="Dil: Türkçe"><i class="ic" data-i="globe"></i>TR<i class="ic" data-i="chevDown"></i></button>
+    </div>
+    <div class="toast"><i class="ic" data-i="check"></i><span></span></div>
+    <div class="sheet" style="top:372px">
+      <div class="grab"></div>
+      <div class="sheet-body">
+        <div class="prog"><span class="on"></span><span class="on"></span><span class="now"></span><span></span></div>
+        <div class="prog-l"><span>Talep</span><span>Usta</span><b>Fiyat onayı</b><span>Yolda</span></div>
+        <h2 class="h2" style="margin-top:14px">Usta bulundu</h2>
+        <div class="who" style="margin-top:12px">
+          <div class="av">KA<span class="badge"><i class="ic" data-i="check" style="font-size:12px"></i></span></div>
+          <div><div class="nm">Kemal Aydın</div><div class="mt"><i class="ic star" data-i="starF"></i><b style="color:var(--ink)">4,9</b> · 212 iş · Fren uzmanı</div></div>
+          <div style="margin-inline-start:auto;text-align:end"><div class="num" style="font-weight:700;font-size:17px">~14 dk</div><div class="cap">6,2 km</div></div>
+        </div>
+        <div class="card tint" style="margin-top:14px">
+          <div class="eyebrow">Tahmini fiyat aralığı · KDV dahil</div>
+          <div class="price" style="margin-top:6px">₺5.000 – ₺8.500</div>
+          <div class="note" style="margin-top:10px"><i class="ic" data-i="info"></i><span>Kesin fiyat değil. Usta yerinde baktıktan sonra kalem kalem kesin fiyat verir; o fiyat değişmez.</span></div>
+          <div class="wait flt" style="background:var(--paper)">
+            <div class="tile dark" style="width:40px;height:40px;font-size:20px"><i class="ic" data-i="users"></i></div>
+            <div style="flex:1"><div class="val" style="font-size:15px">Filo onayı bekleniyor <span class="dots"><i></i><i></i><i></i></span></div>
+            <div class="cap">Anadolu Lojistik A.Ş. · Murat B.’ye 2 dk önce bildirildi. Sizden ücret alınmaz.</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <div class="btn-grid ind"><button class="btn btn-secondary btn-lg" data-act="decline">Reddet</button><button class="btn btn-primary btn-lg" data-act="accept">Aralığı onayla</button></div>
+        <div class="btn-grid flt"><button class="btn btn-ghost btn-lg" style="color:var(--danger)">İptal et</button><button class="btn btn-secondary btn-lg" data-act="renotify"><i class="ic" data-i="bell"></i>Tekrar bildir</button></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================= 4 TRACKING ================= -->
+<section class="shot" id="s4">
+  <div class="shot-cap"><span class="n">04</span><div>
+    <h3>Canlı takip · usta yolda</h3>
+    <p>ETA, sürücünün en çok baktığı bilgi: panelin en üstünde, 48 px. Ara / Mesaj / Paylaş büyük ve eşit. Plaka ve araç tarifi yolda tanımak için.</p></div></div>
+  <div class="phone"><div class="scr" id="track">
+    <svg class="map" viewBox="296 -33 468 1013" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <use href="#worldL"/>
+      <path d="M640 180 610 250 595 336C520 340 470 335 425 330" fill="none" stroke="#faf8f3" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M640 180 610 250 595 336C520 340 470 335 425 330" fill="none" stroke="#d6531c" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="640" cy="180" r="28" fill="#d6531c" opacity=".18"><animate attributeName="r" values="22;40;22" dur="2s" repeatCount="indefinite"/></circle>
+      <use href="#pin-truck" transform="translate(425 330) scale(1.2)"/>
+      <use href="#pin-mech" transform="translate(640 180) scale(1.2)"/>
+      <g font-family="Archivo" font-weight="800" font-size="19">
+        <rect x="672" y="118" width="74" height="34" rx="10" fill="#201d18"/>
+        <text x="709" y="141" fill="#faf8f3" text-anchor="middle">14 dk</text>
+      </g>
+    </svg>
+    <div class="topbar">
+      <button class="fab" aria-label="Menü"><i class="ic" data-i="menu"></i></button>
+      <span class="spacer"></span>
+      <button class="fab" aria-label="Paylaş"><i class="ic" data-i="share"></i></button>
+      <button class="lang" aria-label="Dil: Türkçe"><i class="ic" data-i="globe"></i>TR<i class="ic" data-i="chevDown"></i></button>
+    </div>
+    <div class="maprow" style="top:380px;justify-content:flex-end"><button class="fab" aria-label="Rotayı ortala"><i class="ic" data-i="locate"></i></button></div>
+    <div class="sheet" style="top:440px" data-snap="440,200">
+      <div class="grab" role="button" aria-label="Paneli genişlet"></div>
+      <div class="sheet-body">
+        <div class="step-row">
+          <div><div class="eyebrow">Kemal Usta yolda</div>
+            <div style="display:flex;align-items:baseline;gap:10px"><span class="num" style="font-size:48px;font-weight:800;line-height:1.05;letter-spacing:-.02em">14 dk</span><span class="cap" style="font-size:14px">Varış 10:44 · 6,2 km</span></div></div>
+          <span class="tag sig" style="height:30px"><span class="live" style="box-shadow:none"></span>Canlı</span>
+        </div>
+        <div style="--n:6;margin-top:12px" class="prog"><span class="on"></span><span class="on"></span><span class="now"></span><span></span><span></span><span></span></div>
+        <div class="prog-l"><span>Kabul etti</span><b>Yolda · 3/6</b><span>Tamamlandı</span></div>
+        <div class="card" style="margin-top:14px;padding:12px">
+          <div class="who"><div class="av">KA</div>
+            <div style="min-width:0"><div class="nm">Kemal Aydın <span class="cap" style="font-weight:500">· <i class="ic star" data-i="starF" style="vertical-align:-2px"></i> 4,9</span></div>
+            <div class="mt">Beyaz Fiat Doblo <span class="plate"><b>TR</b><span>41 KC 552</span></span></div></div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">
+          <button class="btn btn-dark" style="height:56px"><i class="ic" data-i="phone"></i>Ara</button>
+          <button class="btn btn-secondary" style="height:56px"><i class="ic" data-i="msg"></i>Mesaj</button>
+          <button class="btn btn-secondary" style="height:56px"><i class="ic" data-i="share"></i>Paylaş</button>
+        </div>
+        <div class="note" style="margin-top:12px"><i class="ic" data-i="shield"></i><span>Numaranız gizli kalır — aramalar Usta Çağır üzerinden yapılır.</span></div>
+        <button class="btn btn-ghost btn-sm" style="color:var(--danger);margin:8px 0 0 -12px">İşi iptal et</button>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================= 5 QUOTE ================= -->
+<section class="shot" id="s5">
+  <div class="shot-cap"><span class="n">05</span><div>
+    <h3>Kesin fiyat · kalem kalem</h3>
+    <p>Panel tam açık, harita üstte bağlam olarak kalır. Parça / işçilik / yol ayrı; KDV açık. Onaylanan aralığa göre konum çubuğu: “aralık içinde” tek bakışta.</p>
+    <span class="try">Dene: onayla / reddet</span></div></div>
+  <div class="phone"><div class="scr" id="quote">
+    <svg class="map" viewBox="300 210 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <use href="#worldL"/>
+      <use href="#pin-truck" x="425" y="330"/><use href="#pin-mech" x="470" y="322"/>
+    </svg>
+    <div class="topbar">
+      <button class="fab" aria-label="Geri"><i class="ic" data-i="back"></i></button>
+      <span class="pill" style="height:48px;border-radius:14px"><span class="live"></span>Kemal Usta aracınızın yanında</span>
+    </div>
+    <div class="toast"><i class="ic" data-i="check"></i><span></span></div>
+    <div class="sheet" style="top:116px">
+      <div class="grab"></div>
+      <div class="sheet-body">
+        <div class="eyebrow">Kesin fiyat · İş #UC-24817</div>
+        <h2 class="h1" style="margin-top:4px">Kemal Usta yerinde inceledi</h2>
+        <div class="card tint" style="margin-top:14px;padding:14px">
+          <div class="who" style="align-items:flex-start"><div class="tile dark"><i class="ic" data-i="brake"></i></div>
+            <div><div class="val">Fren arızası</div><div class="cap" style="font-size:14px;line-height:19px;color:#4a453c">Arka aks balataları bitmiş, sol kaliper sıkışmış. Yerinde tamir edilebilir.</div></div></div>
+          <div class="thumbs"><span class="thumb"><i class="ic" data-i="camera"></i></span><span class="thumb"><i class="ic" data-i="camera"></i></span><span class="thumb"><i class="ic" data-i="camera"></i></span></div>
+        </div>
+        <div class="items">
+          <div class="eyebrow grp">Parça</div>
+          <div class="it"><span>Fren balata seti · arka aks<span class="q">2 takım</span></span><span class="a">₺2.200</span></div>
+          <div class="it"><span>Kaliper tamir kiti</span><span class="a">₺700</span></div>
+          <div class="eyebrow grp">İşçilik</div>
+          <div class="it"><span>Balata + kaliper işçiliği<span class="q">2 saat × ₺900</span></span><span class="a">₺1.800</span></div>
+          <div class="eyebrow grp">Yol</div>
+          <div class="it"><span>Gebze OSB → TEM<span class="q">18 km</span></span><span class="a">₺800</span></div>
+          <div class="it sub" style="margin-top:6px"><span>Ara toplam</span><span class="a">₺5.500</span></div>
+          <div class="it sub"><span>KDV %20</span><span class="a">₺1.100</span></div>
+          <div class="total"><div><div class="val">Toplam</div><div class="cap">KDV dahil</div></div><div class="price">₺6.600</div></div>
+        </div>
+        <div class="card" style="margin-top:14px;padding:14px">
+          <div class="step-row"><span class="eyebrow">Onayladığınız aralık</span><span class="tag sig"><i class="ic" data-i="check"></i>Aralık içinde</span></div>
+          <div class="range"><span class="fill"></span><span class="mk" style="left:46%"></span></div>
+          <div class="range-l"><span>₺5.000</span><span style="color:var(--ink)">₺6.600</span><span>₺8.500</span></div>
+        </div>
+        <div class="note" style="margin-top:14px"><i class="ic" data-i="lock"></i><span>Kesin fiyattır, pazarlık yok. Tamir sırasında ek iş çıkarsa ayrıca onayınız istenir.</span></div>
+      </div>
+      <div class="sheet-foot">
+        <div class="btn-grid"><button class="btn btn-danger btn-lg" data-act="qdecline">Reddet</button><button class="btn btn-primary btn-lg" data-act="qaccept">Onayla · ₺6.600</button></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ================= 6 USTA DASHBOARD ================= -->
+<section class="shot" id="s6">
+  <div class="shot-cap"><span class="n">06</span><div>
+    <h3>Usta paneli · yakındaki işler</h3>
+    <p>Müsaitlik anahtarı en üstte, her zaman erişilebilir. Haritada iş pinleri; panelde süreli yeni talep kartı ve büyük “Fiyat ver”. Aralık ±₺250 adımlarla, klavyesiz.</p>
+    <span class="try">Dene: müsait/çevrimdışı · fiyat ver</span></div></div>
+  <div class="phone"><div class="scr" id="usta">
+    <svg class="map" viewBox="130 50 585 1266" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <use href="#worldL"/>
+      <g class="jobs-on">
+        <circle cx="430" cy="520" r="120" fill="#201d18" opacity=".05"/>
+        <g transform="translate(425 330) scale(1.5)">
+          <path d="M0 0-8-12H8Z" fill="#d6531c"/><rect x="-50" y="-48" width="100" height="36" rx="11" fill="#d6531c" stroke="#faf8f3" stroke-width="3"/>
+          <use href="#i-brake" x="-40" y="-40" width="20" height="20" style="color:#fff"/>
+          <text x="-14" y="-24" font-family="Archivo" font-weight="800" font-size="15" fill="#fff">4,8 km</text>
+        </g>
+        <g transform="translate(250 450) scale(1.5)">
+          <path d="M0 0-8-12H8Z" fill="#201d18"/><rect x="-50" y="-48" width="100" height="36" rx="11" fill="#faf8f3" stroke="#201d18" stroke-width="2"/>
+          <use href="#i-elec" x="-40" y="-40" width="20" height="20" style="color:#201d18"/>
+          <text x="-14" y="-24" font-family="Archivo" font-weight="800" font-size="15" fill="#201d18">7,1 km</text>
+        </g>
+        <g transform="translate(640 430) scale(1.5)">
+          <path d="M0 0-8-12H8Z" fill="#201d18"/><rect x="-50" y="-48" width="100" height="36" rx="11" fill="#faf8f3" stroke="#201d18" stroke-width="2"/>
+          <use href="#i-tire" x="-40" y="-40" width="20" height="20" style="color:#201d18"/>
+          <text x="-14" y="-24" font-family="Archivo" font-weight="800" font-size="15" fill="#201d18">12 km</text>
+        </g>
+      </g>
+      <circle cx="430" cy="520" r="20" fill="#201d18" stroke="#faf8f3" stroke-width="6"/>
+    </svg>
+    <div class="topbar">
+      <button class="fab av-fab" aria-label="Profil">KA</button>
+      <button class="avail" id="availBtn" role="switch" aria-checked="true"><span class="lbl"><span id="availT">Müsait</span><span class="sub" id="availS">Yeni talepler geliyor</span></span><span class="sw"></span></button>
+      <button class="lang" aria-label="Dil: Türkçe"><i class="ic" data-i="globe"></i>TR</button>
+    </div>
+    <div class="toast"><i class="ic" data-i="check"></i><span></span></div>
+    <div class="sheet" style="top:372px" data-snap="372,120">
+      <div class="grab" role="button" aria-label="Paneli genişlet"></div>
+      <div class="sheet-body">
+        <div class="earn"><div><span>Bugün</span><b>₺4.250</b></div><div><span>Bu hafta</span><b>₺18.900</b></div><div><span>Biten iş</span><b>3</b></div></div>
+        <div class="jobs-on">
+          <div class="sec-h"><span class="h2" style="font-size:18px">Açık talepler</span><span class="cap">3 talep · 25 km</span></div>
+          <div class="job" id="job1"><div class="tbar"><i></i></div><div class="job-in">
+            <div class="job-top"><span class="eyebrow">Yeni talep</span><span class="timer" id="timer">0:42</span></div>
+            <div class="who" style="align-items:flex-start"><div class="tile dark"><i class="ic" data-i="brake"></i></div>
+              <div><div class="val">Fren · hava kaçağı, fren tutmuyor</div><div class="cap" style="font-size:14px">TEM, Gebze çıkışı · <b style="color:var(--ink)">4,8 km · ~9 dk</b></div></div></div>
+            <div class="tags"><span class="tag dark"><i class="ic" data-i="stop"></i>Araç duruyor</span><span class="tag acc"><i class="ic" data-i="alert"></i>Trafiği kapatıyor</span><span class="tag"><i class="ic" data-i="users"></i>Filo</span><span class="tag"><i class="ic" data-i="camera"></i>2 foto</span></div>
+            <div class="btn-grid acts"><button class="btn btn-secondary" style="height:56px" data-act="jdecline">Reddet</button><button class="btn btn-primary" style="height:56px;font-size:17px;font-weight:700" data-act="jprice">Fiyat ver <i class="ic" data-i="arrow"></i></button></div>
+            <div class="pe">
+              <div class="eyebrow" style="margin-bottom:2px">Fiyat aralığı · KDV dahil</div>
+              <div class="stp"><span class="lb">En az</span><span class="ctl"><button aria-label="Azalt" data-k="min" data-d="-250"><i class="ic" data-i="minus"></i></button><span class="v" id="vmin">₺5.000</span><button aria-label="Artır" data-k="min" data-d="250"><i class="ic" data-i="plus"></i></button></span></div>
+              <div class="stp"><span class="lb">En çok</span><span class="ctl"><button aria-label="Azalt" data-k="max" data-d="-250"><i class="ic" data-i="minus"></i></button><span class="v" id="vmax">₺8.500</span><button aria-label="Artır" data-k="max" data-d="250"><i class="ic" data-i="plus"></i></button></span></div>
+              <button class="btn btn-primary btn-lg btn-block" style="margin-top:8px" data-act="jsend"><i class="ic" data-i="send"></i>Aralığı gönder</button>
+            </div>
+          </div></div>
+          <button class="jr" style="margin-top:12px"><span class="tile"><i class="ic" data-i="elec"></i></span><span><span class="t">Elektrik · gösterge ışıkları</span><br><span class="m">Dilovası · araç gidiyor</span></span><span class="r">7,1 km<small>~14 dk</small></span></button>
+          <button class="jr"><span class="tile"><i class="ic" data-i="tire"></i></span><span><span class="t">Lastik · yolda patlak</span><br><span class="m">Tuzla, D-100 · <span class="tag" style="height:20px;font-size:11px">Çekici dahil</span></span></span><span class="r">12 km<small>~22 dk</small></span></button>
+        </div>
+        <div class="jobs-off card tint" style="margin-top:16px;text-align:center;padding:24px 16px">
+          <div class="tile" style="margin:0 auto 10px;background:var(--paper)"><i class="ic" data-i="power"></i></div>
+          <div class="val">Çevrimdışısınız</div>
+          <p class="cap" style="margin:4px 0 14px">Yeni talep almıyorsunuz. Yakındaki işleri görmek için müsait olun.</p>
+          <button class="btn btn-dark btn-block" style="height:56px" data-act="goOnline">Müsait ol</button>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+</div>
+
+<!-- ================= DESIGN SYSTEM ================= -->
+<section class="ds">
+  <div class="ds-head"><span class="kicker">Tasarım sistemi</span><h2>Parçalar</h2></div>
+  <div class="ds-grid">
+    <div class="ds-card wide">
+      <h4>Butonlar</h4>
+      <div class="stack">
+        <button class="btn btn-primary btn-lg">Yardım iste <i class="ic" data-i="arrow"></i></button>
+        <button class="btn btn-primary">Aralığı onayla</button>
+        <button class="btn btn-primary btn-sm">Gönder</button>
+        <button class="btn btn-primary btn-lg" disabled>Yardım iste</button>
+        <button class="btn btn-primary is-loading" aria-busy="true"><span class="spin"></span>Gönderiliyor…</button>
+      </div>
+      <div class="stack">
+        <button class="btn btn-dark"><i class="ic" data-i="phone"></i>Ara</button>
+        <button class="btn btn-secondary">Reddet</button>
+        <button class="btn btn-ghost">Değiştir</button>
+        <button class="btn btn-danger">İşi iptal et</button>
+        <button class="fab" aria-label="Konum" style="box-shadow:var(--float)"><i class="ic" data-i="locate"></i></button>
+      </div>
+      <p class="spec">L 60 · M 48 · S 44 (min. dokunma) · radius 16/14/12 · primary: accent + 3px accentDark “basma kenarı” (gradient yok) · dark = birincil olmayan güçlü eylem · danger yalnız yıkıcı eylem</p>
+    </div>
+    <div class="ds-card">
+      <h4>Renk rolleri</h4>
+      <div class="sw-grid">
+        <div class="sw-c" style="--c:#d6531c"><i></i><div>accent<small>CTA, aktif</small></div></div>
+        <div class="sw-c" style="--c:#201d18"><i></i><div>ink<small>metin, seçili</small></div></div>
+        <div class="sw-c" style="--c:#f1ede2"><i></i><div>panel<small>yüzey</small></div></div>
+        <div class="sw-c" style="--c:#1f9d63"><i></i><div>signal<small>canlı, ✓</small></div></div>
+      </div>
+      <p class="spec" style="margin-top:12px">Kırmızı (#c4321f) yalnızca hata ve iptal. Beyaz-üstü-accent metin ≥18px kalın (büyük metin AA).</p>
+    </div>
+    <div class="ds-card">
+      <h4>Tipografi</h4>
+      <div class="ts">
+        <div><small>Display 48/800</small><span class="num" style="font-size:40px;font-weight:800;line-height:1">14 dk</span></div>
+        <div><small>H1 26/800</small><span class="h1">Usta bulundu</span></div>
+        <div><small>H2 21/700</small><span class="h2">Yardım iste</span></div>
+        <div><small>Body 16/400</small><span>TEM Otoyolu, Gebze çıkışı</span></div>
+        <div><small>Eyebrow 12/600</small><span class="eyebrow">Arıza ne?</span></div>
+        <div><small>Mono 13/600</small><span class="plate"><b>TR</b><span>34 ABC 123</span></span></div>
+      </div>
+      <p class="spec">Archivo (başlık, rakam, tabular) · IBM Plex Sans (metin) · Plex Mono (plaka, kod)</p>
+    </div>
+    <div class="ds-card">
+      <h4>Çipler · kutucuklar · etiketler</h4>
+      <div class="stack" style="width:200px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <span class="cat" style="height:68px"><i class="ic" data-i="brake"></i>Fren</span>
+        <span class="cat" aria-pressed="true" style="height:68px"><i class="ic" data-i="tire"></i>Lastik</span>
+      </div>
+      <div class="stack"><span class="chip"><i class="ic" data-i="wrench"></i>Yerinde tamir</span><span class="chip" aria-pressed="true"><i class="ic" data-i="tow"></i>Çekici + tamir</span></div>
+      <div class="stack"><span class="tag sig"><span class="live" style="box-shadow:none"></span>Canlı</span><span class="tag dark"><i class="ic" data-i="stop"></i>Araç duruyor</span><span class="tag acc"><i class="ic" data-i="alert"></i>Trafiği kapatıyor</span><span class="tag err"><i class="ic" data-i="x"></i>Reddedildi</span></div>
+    </div>
+    <div class="ds-card">
+      <h4>Girdiler</h4>
+      <div class="field"><label>Plaka</label><div class="inp"><i class="ic" data-i="truck"></i><input value="34 ABC 123" style="font-family:var(--mono);font-weight:600"></div></div>
+      <div class="field"><label>Fiyat (en az)</label><div class="inp"><span class="pre">₺</span><input value="5.000" style="font:700 18px var(--display)"></div></div>
+      <div class="field"><label>Filo kodu</label><div class="inp err"><i class="ic" data-i="users"></i><input value="EFS-00912"></div><div class="err-msg"><i class="ic" data-i="alert"></i>Kod tanınmadı — filonuzdan tekrar isteyin.</div></div>
+    </div>
+    <div class="ds-card">
+      <h4>Kartlar</h4>
+      <div class="card" style="padding:12px"><div class="who"><div class="av">KA</div><div><div class="nm">Kemal Aydın</div><div class="mt"><i class="ic star" data-i="starF"></i>4,9 · 212 iş</div></div><div style="margin-inline-start:auto" class="num"><b>~14 dk</b></div></div></div>
+      <div class="card tint" style="margin-top:10px"><div class="eyebrow">Fiyat aralığı · KDV dahil</div><div class="price" style="font-size:28px;margin-top:4px">₺5.000 – ₺8.500</div></div>
+      <p class="spec">radius 18 · 1px panelLine iç çizgi · gölge yalnızca harita üstü yüzen öğelerde</p>
+    </div>
+    <div class="ds-card">
+      <h4>Alt panel anatomisi · aralık</h4>
+      <div class="anat">
+        <div class="anat-ph"><div class="s"><i style="top:24px;width:50%"></i><i style="top:42px"></i><i style="top:58px;right:40%"></i><span class="cta"></span></div></div>
+        <ol>
+          <li><b>Tutamaç</b> — 2 durak (yarım / tam).</li>
+          <li><b>Başlık</b> — durum + bağlam (plaka).</li>
+          <li><b>Gövde</b> — kaydırılabilir, sıralı adımlar.</li>
+          <li><b>Sabit alt</b> — tek birincil eylem, başparmak bölgesi.</li>
+        </ol>
+      </div>
+      <div class="space">
+        <div style="width:4px;height:4px"></div><div style="width:8px;height:8px"></div><div style="width:12px;height:12px"></div><div style="width:16px;height:16px"></div><div style="width:24px;height:24px"></div><div style="width:32px;height:32px"></div>
+        <span class="spec" style="margin:0 0 0 6px">4 · 8 · 12 · 16 · 24 · 32 — 4px ızgara</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PROPOSALS ================= -->
+<section class="pp">
+  <div class="ds-head"><span class="kicker">Öneriler</span><h2>Önerilen diğer iyileştirmeler</h2></div>
+  <div class="pp-grid">
+    <article class="pp-card"><div class="pp-mock"><svg class="map" viewBox="230 268 390 844" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#worldL"/><use href="#pin-truck" x="425" y="330"/></svg>
+      <div class="pp-sheet" style="text-align:center">
+        <div class="done-ic"><i class="ic" data-i="check"></i></div>
+        <div class="h2">Tamir tamamlandı</div>
+        <div class="cap">Kemal Usta · Fren · ₺6.600 · fatura e-postanızda</div>
+        <div class="stars" id="stars"><button class="on" aria-label="1 yıldız"><i class="ic" data-i="starF"></i></button><button class="on" aria-label="2 yıldız"><i class="ic" data-i="starF"></i></button><button class="on" aria-label="3 yıldız"><i class="ic" data-i="starF"></i></button><button class="on" aria-label="4 yıldız"><i class="ic" data-i="starF"></i></button><button class="" aria-label="5 yıldız"><i class="ic" data-i="starF"></i></button></div>
+        <div class="chips" style="justify-content:center"><button class="chip" aria-pressed="true">Hızlı geldi</button><button class="chip" aria-pressed="false">Fiyat net</button><button class="chip" aria-pressed="false">Temiz iş</button></div>
+      </div></div>
+      <div class="pp-txt"><div class="pp-n">01 · TAMAMLANDI + PUAN</div><h4>Net bir kapanış ekranı</h4><p>Onay, fatura ve puan tek ekranda; hızlı etiketler ustanın profilini besler.</p></div></article>
+
+    <article class="pp-card"><div class="pp-mock"><svg class="map" style="filter:grayscale(1);opacity:.55" viewBox="230 205 390 844" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#worldL"/><use href="#pin-truck" x="425" y="330"/></svg>
+      <div class="net-banner"><i class="ic" data-i="wifiOff" style="font-size:20px;color:var(--accent)"></i><span>Bağlantı yok · TEM’de çekim zayıf</span></div>
+      <div class="pp-sheet">
+        <div class="eyebrow">Talebiniz hazır</div>
+        <div class="val" style="margin-top:2px">Fren · araç duruyor</div>
+        <div class="cap">TEM Otoyolu, Gebze çıkışı · konum cihazda kayıtlı</div>
+        <button class="btn btn-dark btn-lg btn-block" style="margin-top:14px"><i class="ic" data-i="msg"></i>SMS ile gönder</button>
+        <div class="note" style="margin-top:12px;align-items:center"><span class="spin ink"></span><span>Bağlantı gelince otomatik gönderilecek</span></div>
+      </div></div>
+      <div class="pp-txt"><div class="pp-n">02 · ÇEVRİMDIŞI</div><h4>Otoyolda çekim yoksa talep kaybolmaz</h4><p>Talep cihazda sıraya girer; SMS yedeğiyle zayıf sinyalde bile ulaşır.</p></div></article>
+
+    <article class="pp-card"><div class="pp-mock night" style="background:var(--ink)"><svg class="map" viewBox="230 268 390 844" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#worldL" style="filter:invert(1) sepia(.3) brightness(.75)"/><use href="#pin-truck" x="425" y="330"/></svg>
+      <div class="pp-sheet">
+        <div class="h2">Yardım iste</div>
+        <div class="cats"><span class="cat" aria-pressed="false"><i class="ic" data-i="elec"></i>Elektrik</span><span class="cat" aria-pressed="false"><i class="ic" data-i="engine"></i>Motor</span><span class="cat" aria-pressed="true"><i class="ic" data-i="brake"></i>Fren</span><span class="cat" aria-pressed="false"><i class="ic" data-i="tire"></i>Lastik</span></div>
+        <div class="cap" style="margin:12px 0 8px">Fren · araç duruyor</div>
+        <button class="btn btn-primary btn-lg btn-block">Yardım iste <i class="ic" data-i="arrow"></i></button>
+      </div></div>
+      <div class="pp-txt"><div class="pp-n">03 · GECE MODU</div><h4>Gece sürüşü için karanlık tema</h4><p>Gün batımında otomatik; aynı palet ters: ink zemin, paper metin, accent CTA — kabinde göz kamaştırmaz.</p></div></article>
+
+    <article class="pp-card"><div class="pp-mock"><svg class="map" style="opacity:.35" viewBox="230 230 390 844" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#worldL"/></svg>
+      <div class="clock">10:41<small>Perşembe, 30 Ekim</small></div>
+      <div class="ntf" style="top:104px"><div class="hd"><span class="appi" data-mark></span>Usta Çağır<span class="when">şimdi</span></div><div class="tt">Kemal Usta 4 dk uzakta</div><div class="bd">Beyaz Fiat Doblo · 41 KC 552 · canlı takip</div></div>
+      <div class="ntf" style="top:200px"><div class="hd"><span class="appi" data-mark></span>Usta Çağır<span class="when">2 dk önce</span></div><div class="tt">Kesin fiyat geldi · ₺6.600</div><div class="bd">Fren · KDV dahil · onayladığınız aralık içinde</div>
+        <div class="btn-grid" style="grid-template-columns:1fr 1fr;margin-top:10px"><button class="btn btn-secondary btn-sm">Görüntüle</button><button class="btn btn-primary btn-sm">Onayla</button></div></div>
+      </div>
+      <div class="pp-txt"><div class="pp-n">04 · BİLDİRİMLER</div><h4>Kilit ekranından karar</h4><p>ETA canlı etkinlik olarak güncellenir; fiyat onayı bildirimden tek dokunuşla.</p></div></article>
+
+    <article class="pp-card"><div class="pp-mock"><svg class="map" viewBox="132 200 585 1266" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#worldL"/><circle cx="425" cy="330" r="230" fill="#201d18" fill-opacity=".04" stroke="#7a7468" stroke-width="2.5" stroke-dasharray="8 10"/><use href="#pin-truck" transform="translate(425 330) scale(1.5)"/></svg>
+      <div class="pp-sheet">
+        <div class="val">25 km içinde müsait usta yok</div>
+        <div class="cap">Saat 02:10 · genelde 15 dk içinde biri müsait olur</div>
+        <button class="btn btn-primary btn-block" style="margin-top:12px;height:52px">Aramayı 50 km’ye genişlet</button>
+        <div class="btn-grid" style="grid-template-columns:1fr 1fr;margin-top:8px"><button class="btn btn-secondary"><i class="ic" data-i="tow"></i>Çekici çağır</button><button class="btn btn-secondary"><i class="ic" data-i="bell"></i>Haber ver</button></div>
+      </div></div>
+      <div class="pp-txt"><div class="pp-n">05 · USTA BULUNAMADI</div><h4>Çıkmaz sokak yok</h4><p>Her boş sonuçta üç net yol: yarıçapı aç, çekici çağır ya da müsait olunca bildirim al.</p></div></article>
+
+    <article class="pp-card"><div class="pp-mock"><svg class="map" viewBox="230 268 390 844" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#worldL"/><use href="#pin-truck" x="425" y="330"/></svg>
+      <div class="pp-sheet" style="text-align:center">
+        <div class="tile dark" style="margin:4px auto 10px;width:56px;height:56px;font-size:28px"><i class="ic" data-i="wheel"></i></div>
+        <div class="h2">Araç hareket halinde</div>
+        <div class="cap" style="margin-top:4px">Güvenliğiniz için yazmayı kilitledik. Sağa çekince devam edin.</div>
+        <div class="btn-grid" style="grid-template-columns:1fr 1fr;margin-top:14px"><button class="btn btn-dark" style="height:52px"><i class="ic" data-i="mic"></i>Sesli anlat</button><button class="btn btn-secondary" style="height:52px">Yolcuyum</button></div>
+      </div></div>
+      <div class="pp-txt"><div class="pp-n">06 · SÜRÜŞ GÜVENLİĞİ</div><h4>Direksiyondayken yazı yok</h4><p>10 km/sa üstünde form kilitlenir; sesli not ve 112 açık kalır.</p></div></article>
+  </div>
+</section>
+
+<script>
+/* ---------- icon sprite (Lucide-style strokes, 24px grid) ---------- */
+const I={
+menu:'<path d="M4 7h16M4 12h16M4 17h10"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+chev:'<path d="M9 6l6 6-6 6"/>',chevDown:'<path d="M6 9l6 6 6-6"/>',back:'<path d="M15 6l-6 6 6 6"/>',
+arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',
+elec:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/>',
+engine:'<path d="M6 8h4V6h4v2h3l2 3h2v5h-2l-2 2H9l-3-3H4v-3h2z"/><path d="M8 6h8"/>',
+brake:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/><path d="M16.8 5a9.5 9.5 0 0 1 2.4 2.8" stroke-width="3.5"/>',
+tire:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>',
+fuel:'<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10M14 13h2a2 2 0 0 1 2 2v2.5a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
+gear:'<circle cx="5" cy="5" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="19" cy="5" r="1.8"/><circle cx="5" cy="19" r="1.8"/><circle cx="12" cy="19" r="1.8"/><path d="M5 7v10M12 7v10M19 7v5H5"/>',
+trailer:'<rect x="2" y="5" width="15" height="10" rx="1"/><path d="M17 12h5"/><circle cx="6" cy="18" r="2"/><circle cx="13" cy="18" r="2"/>',
+reefer:'<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5"/>',
+truck:'<path d="M2 6.5A1.5 1.5 0 0 1 3.5 5H14v12H2zM14 9h4l3 4v4h-7"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+tow:'<path d="M2 17V9h7l3 4h3M16 17V13l5-7M21 6v4"/><circle cx="6" cy="17.5" r="2"/><circle cx="14" cy="17.5" r="2"/>',
+camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>',
+mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/>',
+edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/>',
+shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+alert:'<path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3zM12 9v4M12 17h.01"/>',
+info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
+locate:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+go:'<path d="M3 12h11M10 7l5 5-5 5"/><path d="M19 5v14"/>',
+stop:'<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M8.5 12h7"/>',
+users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+power:'<path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/>',
+starF:'<path fill="currentColor" stroke="none" d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+replay:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/><path d="M10 9l5 3-5 3z"/>',
+mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+upload:'<path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+backspace:'<path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM12 9l6 6M18 9l-6 6"/>',
+wifiOff:'<path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5-2.7M19 12.9a10 10 0 0 0-2.3-1.6M2 8.8a15 15 0 0 1 4.3-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/>',
+wheel:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M12 14.2V21M9.8 12H3.2M14.2 12h6.6"/>'
+};
+document.body.insertAdjacentHTML('afterbegin','<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'+
+  Object.entries(I).map(([k,v])=>`<symbol id="i-${k}" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${v}</g></symbol>`).join('')+'</defs></svg>');
+document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${e.dataset.i}"/></svg>`);
+
+/* ---------- map streets (deterministic grid) ---------- */
+const st=document.getElementById('streets'),NS='http://www.w3.org/2000/svg';
+const ln=(x1,y1,x2,y2,w)=>{const l=document.createElementNS(NS,'line');[['x1',x1],['y1',y1],['x2',x2],['y2',y2],['stroke-width',w]].forEach(([a,v])=>l.setAttribute(a,v));st.appendChild(l)};
+for(let k=0;k<62;k++)ln(-800+k*44,-800,-640+k*44,1800,k%5?4:8);
+for(let k=0;k<56;k++)ln(-800,-760+k*50,1800,-940+k*50,k%4?4:8);
+
+/* ---------- phone chrome ---------- */
+const SB='<div class="sb"><span>10:30</span><svg viewBox="0 0 66 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/><path d="M30 3.5a9 9 0 0 1 12 0M32.2 6.3a5.5 5.5 0 0 1 7.6 0M34.4 9a2 2 0 0 1 3.2 0" fill="none" stroke="#201d18" stroke-width="1.8" stroke-linecap="round"/><rect x="45" y=".5" width="18" height="11" rx="3" fill="none" stroke="#201d18" opacity=".5"/><rect x="47" y="2.5" width="12" height="7" rx="1.5"/><rect x="64" y="4" width="1.5" height="4" rx=".75" opacity=".5"/></svg></div>';
+document.querySelectorAll('.scr').forEach(s=>{s.insertAdjacentHTML('afterbegin',SB);s.insertAdjacentHTML('beforeend','<div class="hb"></div>')});
+
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+function toast(id,msg){const t=$('#'+id+' .toast');$('span',t).textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2600)}
+function press(group,btn){$$('[aria-pressed]',group).forEach(b=>b.setAttribute('aria-pressed',b===btn))}
+const go=id=>setTimeout(()=>document.getElementById(id).scrollIntoView({behavior:'smooth',block:'center',inline:'center'}),900);
+$$('.sheet[data-snap]').forEach(sh=>{const[a,b]=sh.dataset.snap.split(',');$('.grab',sh).onclick=()=>sh.style.top=(sh.style.top===b+'px'?a:b)+'px'});
+
+/* ---------- 02 driver home ---------- */
+const S={cat:null,mob:null,tow:'fix'};
+$('#home .cats').onclick=e=>{const b=e.target.closest('.cat');if(!b)return;press(e.currentTarget,b);S.cat=b.textContent.trim();upd()};
+$('#home .seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;press(e.currentTarget,b);S.mob=b.dataset.v;$('#home .tow').hidden=S.mob!=='no';upd()};
+$('#home .tow .chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;press(e.currentTarget,b);S.tow=b.dataset.t;upd()};
+function upd(){
+  $('#st-cat').classList.toggle('done',!!S.cat);$('#st-mob').classList.toggle('done',!!S.mob);
+  const ready=S.cat&&S.mob,sum=$('#sum');$('#cta').disabled=!ready;
+  if(!ready){sum.textContent=!S.cat?(S.mob?'Arıza türünü seçin':'Arıza türünü ve aracın durumunu seçin'):'Araç hareket edebiliyor mu?';sum.style.color='';return}
+  const m=S.mob==='yes'?'araç gidiyor':(S.tow==='tow'?'araç duruyor · çekici + tamir':'araç duruyor · yerinde tamir');
+  sum.innerHTML=`<i class="ic ok" style="font-size:16px"><svg viewBox="0 0 24 24"><use href="#i-check"/></svg></i><b style="color:var(--ink)">${S.cat}</b>&nbsp;· ${m}`;
+}
+$('#cta').onclick=()=>{toast('home','Talep gönderildi — yakındaki ustalar aranıyor');go('s3')};
+
+/* ---------- 03 matching ---------- */
+$('#s3 .mini-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;press(e.currentTarget,b);$('#match').dataset.mode=b.dataset.mode};
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]');if(!a)return;
+  ({accept:()=>{toast('match','Onaylandı — Kemal Usta yola çıkıyor');go('s4')},
+    decline:()=>toast('match','Reddedildi — başka usta aranıyor'),
+    renotify:()=>toast('match','Filo yöneticisine tekrar bildirildi'),
+    qaccept:()=>toast('quote','Onaylandı · tamir başlıyor'),
+    qdecline:()=>toast('quote','Teklif reddedildi — usta bilgilendirildi'),
+    jprice:()=>$('#job1').classList.add('pricing'),
+    jdecline:()=>{$('#job1').style.display='none';toast('usta','Talep reddedildi')},
+    jsend:()=>{$('#job1').classList.remove('pricing');toast('usta','Aralık gönderildi · sürücü onayı bekleniyor')},
+    goOnline:()=>setAvail(true)})[a.dataset.act]?.();
+});
+
+/* ---------- 06 usta ---------- */
+const P={min:5000,max:8500},fmt=n=>'₺'+n.toLocaleString('tr-TR');
+$$('#usta .stp button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;P[k]=Math.max(250,P[k]+ +b.dataset.d);
+  if(P.min>P.max-250){k==='min'?P.min=P.max-250:P.max=P.min+250}$('#vmin').textContent=fmt(P.min);$('#vmax').textContent=fmt(P.max)});
+function setAvail(on){$('#usta').classList.toggle('off',!on);$('#availBtn').setAttribute('aria-checked',on);$('#availT').textContent=on?'Müsait':'Çevrimdışı';$('#availS').textContent=on?'Yeni talepler geliyor':'Duraklatıldı — talep yok'}
+$('#availBtn').onclick=()=>setAvail($('#usta').classList.contains('off'));
+let sec=42;setInterval(()=>{sec=sec>0?sec-1:45;$('#timer').textContent='0:'+String(sec).padStart(2,'0')},1000);
+
+/* ---------- 01 welcome language ---------- */
+const L={
+tr:{tag:'Tır arızası mı? Hızla çözülür.',sub:'Tuzla – Gebze – İzmit hattında 7/24 yol yardımı',r1:'Sürücü',r1s:'Arıza mı var? Yakındaki ustayla hemen eşleşin.',r2:'Usta',r2s:'Yakındaki işleri görün, kazancınızı büyütün.',r3:'Çekici Firması',r3s:'Çekme işleri alın — tek başına ya da tamirle.',fleet:'Filo mu yönetiyorsunuz? Filo hesapları yakında',pilot:'Pilot bölge · Tuzla–Gebze–İzmit'},
+en:{tag:'Truck broke down? Fixed fast.',sub:'24/7 roadside help on the Tuzla – Gebze – İzmit corridor',r1:'Driver',r1s:'Broken down? Get matched with a nearby mechanic.',r2:'Mechanic',r2s:'See nearby jobs and grow your earnings.',r3:'Tow company',r3s:'Take tow jobs — tow only or tow + repair.',fleet:'Managing a fleet? Fleet accounts coming soon',pilot:'Pilot area · Tuzla–Gebze–İzmit'},
+ar:{tag:'عطل في الشاحنة؟ نصلحه بسرعة.',sub:'مساعدة على الطريق على مدار الساعة: توزلا – غبزة – إزميت',r1:'سائق',r1s:'عطل؟ نوصلك بأقرب ميكانيكي فوراً.',r2:'ميكانيكي',r2s:'شاهد الأعمال القريبة وزد دخلك.',r3:'شركة سحب',r3s:'استلم طلبات السحب — سحب فقط أو مع إصلاح.',fleet:'تدير أسطولاً؟ حسابات الأساطيل قريباً',pilot:'منطقة تجريبية · توزلا–غبزة–إزميت'},
+ru:{tag:'Поломка фуры? Решим быстро.',sub:'Помощь на дороге 24/7: Тузла – Гебзе – Измит',r1:'Водитель',r1s:'Поломка? Найдём механика рядом.',r2:'Механик',r2s:'Заказы рядом — больше заработок.',r3:'Эвакуатор',r3s:'Заказы на эвакуацию — с ремонтом или без.',fleet:'Управляете автопарком? Скоро',pilot:'Пилотная зона · Тузла–Гебзе–Измит'},
+fa:{tag:'کامیون خراب شده؟ سریع حل می‌شود.',sub:'امداد جاده‌ای شبانه‌روزی: توزلا – گبزه – ازمیت',r1:'راننده',r1s:'خرابی؟ با نزدیک‌ترین مکانیک وصل شوید.',r2:'مکانیک',r2s:'کارهای نزدیک را ببینید و درآمدتان را بیشتر کنید.',r3:'شرکت یدک‌کش',r3s:'درخواست یدک‌کش بگیرید — با یا بدون تعمیر.',fleet:'مدیر ناوگان هستید؟ به‌زودی',pilot:'منطقهٔ آزمایشی · توزلا–گبزه–ازمیت'}};
+$('#welcome .langbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;press(e.currentTarget,b);const l=b.dataset.l,d=L[l];
+  $$('#welcome [data-t]').forEach(el=>el.textContent=d[el.dataset.t]);
+  const rtl=l==='ar'||l==='fa';$('#wsheet').dir=rtl?'rtl':'ltr';$('#wsheet').lang=l;curL=l;updRole()};
+
+/* ---------- brand mark (inline SVG so parts animate separately) ---------- */
+const MARK=`<svg class="mk" viewBox="0 -2 64 72" aria-hidden="true">
+<ellipse class="m-sh" cx="32" cy="66.5" rx="12" ry="2.6" fill="#201d18" opacity=".2"/>
+<g class="m-pin">
+<path d="M32 2.5C19.3 2.5 9 12.6 9 25.1c0 11.3 9.3 20.9 16.5 28.3L32 60.2l6.5-6.8C45.7 46 55 36.4 55 25.1 55 12.6 44.7 2.5 32 2.5z" fill="#201d18"/>
+<path d="M14 18.5A20 20 0 0 1 32 5.6" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="2.2" stroke-linecap="round"/>
+<path class="m-ring" pathLength="100" d="M19.4 36.4A16.6 16.6 0 1 1 44.6 36.4" fill="none" stroke="#1f9d63" stroke-width="2.8" stroke-linecap="round"/>
+<path class="m-sweep" pathLength="100" d="M19.4 36.4A16.6 16.6 0 1 1 44.6 36.4" fill="none" stroke="#faf8f3" stroke-opacity=".85" stroke-width="2.8" stroke-linecap="round"/>
+<g class="m-cab"><g fill="#faf8f3"><path d="M23 15.4c0-2.2 1.7-4 3.9-4h10.2c2.2 0 3.9 1.8 3.9 4V31.6H23z"/><rect x="20.2" y="17.6" width="2" height="5" rx="1"/><rect x="41.8" y="17.6" width="2" height="5" rx="1"/><rect x="28.9" y="31" width="6.2" height="12.4" rx="1.2"/></g>
+<rect x="25" y="14" width="14" height="6.2" rx="1.4" fill="#201d18"/><rect x="27.6" y="23.2" width="8.8" height="1.6" rx=".8" fill="#201d18"/><rect x="27.6" y="26.4" width="8.8" height="1.6" rx=".8" fill="#201d18"/><rect x="24.6" y="22.8" width="2.2" height="1.8" rx=".9" fill="#d6531c"/><rect x="37.2" y="22.8" width="2.2" height="1.8" rx=".9" fill="#d6531c"/></g>
+<g class="m-wr"><path d="M27.9 35.8A11 11 0 0 0 22.5 51.5L32 62.6 41.5 51.5A11 11 0 0 0 36.1 35.8V41.8L32 45 27.9 41.8z" fill="#d6531c" stroke="#faf8f3" stroke-width="1.4" stroke-linejoin="round" paint-order="stroke"/><path d="M24.6 46.5a8 8 0 0 1 2.4-6.2" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.3" stroke-linecap="round"/></g>
+</g></svg>`;
+const WM='<div class="wm">'+[...'Usta Çağır'].map((ch,i)=>`<span class="${i>4?'c':''}" style="--i:${i}">${ch===' '?'&nbsp;':ch}</span>`).join('')+'</div>';
+$$('[data-mark]').forEach(el=>el.innerHTML=MARK+(el.dataset.mark==='wm'?WM:''));
+const ico=n=>`<i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></svg></i>`;
+
+/* ---------- intro choreography (00 splash + 01 welcome) ---------- */
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function truckRun(scr,delay,dur){const p=$('.rt-path',scr),t=$('.rt-truck',scr);if(!p||!t)return;const L=p.getTotalLength();
+  const at=f=>{const q=p.getPointAtLength(L*f);t.setAttribute('transform',`translate(${q.x} ${q.y})`)};
+  cancelAnimationFrame(t._r);clearTimeout(t._d);if(RM){at(1);return}at(0);
+  t._d=setTimeout(()=>{const s0=performance.now(),nx=new URLSearchParams(location.search).get('tick')==='timer'?(f=>setTimeout(()=>f(performance.now()),33)):requestAnimationFrame;const step=n=>{const k=Math.min(1,(n-s0)/dur);at(1-Math.pow(1-k,3));if(k<1)t._r=nx(step)};t._r=nx(step)},delay)}
+function play(scr){if(RM){truckRun(scr);return}scr.classList.remove('play');void scr.offsetWidth;scr.classList.add('play');truckRun(scr,1250,1150)}
+const playAll=()=>$$('.intro').forEach(play);playAll();
+$('#replay').onclick=playAll;
+
+/* ---------- loading button ---------- */
+function loadBtn(b,txt,ms,done){if(b.classList.contains('is-loading'))return;const h=b.innerHTML;b.classList.add('is-loading');b.setAttribute('aria-busy','true');b.innerHTML=`<span class="spin"></span>${txt}`;
+  setTimeout(()=>{b.classList.remove('is-loading');b.removeAttribute('aria-busy');b.innerHTML=h;done()},ms)}
+
+/* ---------- 07 login ---------- */
+const ROLES=[['truck','Sürücü olarak'],['wrench','Usta olarak'],['tow','Çekici firması olarak']];let ri=0;
+$('#roleSwap').onclick=()=>{ri=(ri+1)%3;$('#roleIc').innerHTML=ico(ROLES[ri][0]);$('#roleTx').textContent=ROLES[ri][1]};
+const ph=$('#ph');
+ph.addEventListener('input',()=>{let d=ph.value.replace(/\D/g,'');if(d.startsWith('90')&&d.length>10)d=d.slice(2);if(d[0]==='0')d=d.slice(1);d=d.slice(0,10);
+  ph.value=[d.slice(0,3),d.slice(3,6),d.slice(6,8),d.slice(8,10)].filter(Boolean).join(' ');
+  const bad=d.length>0&&d[0]!=='5';$('#phWrap').classList.toggle('err',bad);$('#phErr').hidden=!bad;$('#sendCode').disabled=bad||d.length<10});
+$('#sendCode').onclick=e=>loadBtn(e.currentTarget,'Kod gönderiliyor…',1300,()=>{$('#otpPh').textContent='+90 '+ph.value;toast('login','Kod gönderildi');go('s8')});
+
+/* ---------- 08 OTP ---------- */
+const oi=$('#otpIn'),ob=$$('#otp .box'),om=$('#otpMsg'),otp=$('#otp');
+const rOtp=()=>{const v=oi.value;ob.forEach((b,i)=>{b.textContent=v[i]||'';b.classList.toggle('cur',i===v.length)})};
+function setOtp(v,auto=true){oi.value=v.replace(/\D/g,'').slice(0,6);otp.classList.remove('err','ok');om.className='otp-msg';om.innerHTML='';rOtp();if(auto&&oi.value.length===6)verify()}
+function showErr(){otp.classList.remove('err');void otp.offsetWidth;otp.classList.add('err');om.className='otp-msg err';om.innerHTML=ico('alert')+'Kod hatalı. 2 deneme hakkınız kaldı.'}
+function verify(){om.innerHTML='<span class="spin ink"></span>Doğrulanıyor…';setTimeout(()=>{if(oi.value!=='482915')return showErr();
+  otp.classList.add('ok');om.className='otp-msg ok';om.innerHTML=ico('check')+'Doğrulandı';toast('otpScr','Numaranız doğrulandı');go('s9')},900)}
+oi.addEventListener('input',()=>setOtp(oi.value));
+$('#kp').onclick=e=>{const b=e.target.closest('button');if(b)setOtp(b.dataset.k==='del'?oi.value.slice(0,-1):oi.value+b.dataset.k)};
+setOtp('48',false);
+$('#s8 .mini-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;press(e.currentTarget,b);if(b.dataset.o==='err'){setOtp('481915',false);showErr()}else setOtp('48',false)};
+let cd=42;const rs=$('#resend');
+setInterval(()=>{if(cd<=0)return;cd--;rs.disabled=cd>0;rs.textContent=cd?'Tekrar gönder 0:'+String(cd).padStart(2,'0'):'Kodu tekrar gönder'},1000);
+rs.onclick=()=>{cd=60;rs.disabled=true;rs.textContent='Tekrar gönder 1:00';toast('otpScr','Yeni kod gönderildi')};
+
+/* ---------- 09 sign up ---------- */
+$('#suTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;press(e.currentTarget,b);$('#p-drv').hidden=b.dataset.p!=='drv';$('#p-ust').hidden=b.dataset.p!=='ust'};
+$('#fleetTg').onclick=e=>{const t=e.currentTarget,on=t.getAttribute('aria-checked')!=='true';t.setAttribute('aria-checked',on);$('#fleetF').hidden=!on};
+const pl=$('#plate');
+pl.addEventListener('input',()=>{const c=pl.value.toUpperCase().replace(/[^0-9A-Z]/g,''),m=c.match(/^(\d{0,2})([A-Z]{0,3})(\d{0,4})/);
+  pl.value=[m[1],m[2],m[3]].filter(Boolean).join(' ');const ok=/^(0[1-9]|[1-7]\d|8[01])[A-Z]{1,3}\d{2,4}$/.test(m[0]);
+  $('#plateW').classList.toggle('valid',ok);$('#plateW').classList.toggle('err',!ok&&c.length>=5)});
+const rad=$('#rad'),ur=()=>{$('#rv').textContent=rad.value+' km';rad.style.setProperty('--p',(rad.value-5)/55*100+'%')};rad.oninput=ur;ur();
+$$('#svc .chip, .pp .chip').forEach(c=>c.onclick=()=>c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')!=='true'));
+$$('#signup .seg').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(b)press(g,b)});
+$('#kvkk').onchange=e=>{$('#create').disabled=!e.target.checked;$('#kvkkHint').textContent=e.target.checked?'Hazır — hesabınız birkaç saniyede açılır.':'Devam etmek için KVKK onayı gerekli.'};
+$('#create').onclick=e=>loadBtn(e.currentTarget,'Hesap oluşturuluyor…',1400,()=>{toast('signup','Hoş geldiniz! Hesabınız hazır');go('s2')});
+
+/* ---------- proposals ---------- */
+$$('#stars button').forEach((b,i,a)=>b.onclick=()=>a.forEach((x,j)=>x.classList.toggle('on',j<=i)));
+
+/* ---------- 01 welcome: two role tiles + usta service type drive the map scene ---------- */
+const WL=$('#welcome');let curL='tr',curR=null,curS=null,curK=null,sraf;
+const TL={tr:{t1:'Sürücü',t1s:'Arızada yardım çağırın',t2:'Usta',t2s:'Tamir veya çekici işleri alın',svcq:'Ne hizmet veriyorsunuz?',o1:'Sadece tamir',o2:'Sadece çekici',o3:'Tamir + çekici',sub:'Yolda kaldığınızda en yakın usta bir dokunuşla.',pilot:'Türkiye genelinde yol yardımı',fleet:'Filo yöneticisi misiniz? Filo paneli web’de — hesap talep edin'},
+ en:{who:'Who are you?',t1:'Driver',t1s:'Call for help when you break down',t2:'Mechanic',t2s:'Take repair or tow jobs',svcq:'What do you offer?',o1:'Repair only',o2:'Tow only',o3:'Repair + tow',sub:'Stuck on the road? The nearest mechanic is one tap away.',pilot:'Roadside help across Türkiye',fleet:'Fleet manager? The fleet panel is on the web — request an account'},
+ ar:{who:'من أنت؟',t1:'سائق',t1s:'اطلب المساعدة عند العطل',t2:'ميكانيكي',t2s:'استلم أعمال الإصلاح أو السحب',svcq:'ما الخدمة التي تقدمها؟',o1:'إصلاح فقط',o2:'سحب فقط',o3:'إصلاح + سحب',sub:'تعطلت على الطريق؟ أقرب ميكانيكي على بُعد لمسة.',pilot:'مساعدة على الطريق في جميع أنحاء تركيا',fleet:'مدير أسطول؟ لوحة الأسطول على الويب — اطلب حساباً'},
+ ru:{who:'Кто вы?',t1:'Водитель',t1s:'Помощь при поломке',t2:'Механик',t2s:'Заказы на ремонт или эвакуацию',svcq:'Какие услуги вы оказываете?',o1:'Только ремонт',o2:'Только эвакуация',o3:'Ремонт + эвакуация',sub:'Встали на дороге? Ближайший механик — в одно касание.',pilot:'Помощь на дорогах по всей Турции',fleet:'Управляете автопарком? Панель — в веб-версии, запросите доступ'},
+ fa:{who:'شما کیستید؟',t1:'راننده',t1s:'هنگام خرابی کمک بخواهید',t2:'مکانیک',t2s:'کار تعمیر یا یدک‌کش بگیرید',svcq:'چه خدمتی ارائه می‌دهید؟',o1:'فقط تعمیر',o2:'فقط یدک‌کش',o3:'تعمیر + یدک‌کش',sub:'در جاده ماندید؟ نزدیک‌ترین مکانیک با یک لمس.',pilot:'امداد جاده‌ای در سراسر ترکیه',fleet:'مدیر ناوگان هستید؟ پنل ناوگان در وب است — درخواست حساب دهید'}};
+TL.tr.who='Kimsiniz?';Object.keys(TL).forEach(k=>Object.assign(L[k],TL[k]));
+const RL={tr:{pick:'Bir rol seçin',pickS:'Hizmet türünü seçin',go:'Devam et — {x}',as:{drv:'Sürücü olarak',fix:'Usta olarak',tow:'Çekici olarak',both:'Usta + çekici olarak'},cap:['6 usta aranıyor · en yakını 4 dk','Yeni iş · 4,8 km · +₺1.800','Çekici talebi · 2,1 km · +₺2.400','2 iş · tamir + çekici · +₺4.200']},
+ en:{pick:'Choose a role',pickS:'Choose your service',go:'Continue as {x}',as:{drv:'driver',fix:'mechanic',tow:'tow operator',both:'mechanic + tow'},cap:['Searching 6 mechanics · nearest 4 min','New job · 4.8 km · +₺1,800','Tow request · 2.1 km · +₺2,400','2 jobs · repair + tow · +₺4,200']},
+ ar:{pick:'اختر دوراً',pickS:'اختر نوع الخدمة',go:'متابعة كـ{x}',as:{drv:'سائق',fix:'ميكانيكي',tow:'سائق سحب',both:'ميكانيكي + سحب'},cap:['البحث بين ٦ ميكانيكيين · الأقرب ٤ دقائق','عمل جديد · ٤٫٨ كم · +₺1.800','طلب سحب · ٢٫١ كم · +₺2.400','عملان · إصلاح + سحب · +₺4.200']},
+ ru:{pick:'Выберите роль',pickS:'Выберите услугу',go:'Продолжить: {x}',as:{drv:'водитель',fix:'механик',tow:'эвакуатор',both:'механик + эвакуатор'},cap:['Ищем среди 6 механиков · ближайший 4 мин','Новый заказ · 4,8 км · +₺1 800','Заявка на эвакуацию · 2,1 км · +₺2 400','2 заказа · ремонт + эвакуация · +₺4 200']},
+ fa:{pick:'یک نقش انتخاب کنید',pickS:'نوع خدمت را انتخاب کنید',go:'ادامه به‌عنوان {x}',as:{drv:'راننده',fix:'مکانیک',tow:'یدک‌کش',both:'مکانیک + یدک‌کش'},cap:['جستجوی ۶ مکانیک · نزدیک‌ترین ۴ دقیقه','کار جدید · ۴٫۸ کیلومتر · +₺1.800','درخواست یدک‌کش · ۲٫۱ کیلومتر · +₺2.400','۲ کار · تعمیر + یدک‌کش · +₺4.200']}};
+const roleKey=()=>curR===0?'drv':curR===1?curS:null;
+function updRole(){const r=RL[curL],k=roleKey(),b=$('.wcta',WL);b.disabled=!k;
+  $('.wcta-tx',WL).textContent=curR===null?r.pick:!k?r.pickS:r.go.replace('{x}',r.as[k]);
+  if(curK!==null)$('.sc-tx',WL).textContent=r.cap[curK]}
+const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+const inVis=(el,tc)=>{const v=el.dataset.vis;if(!v)return true;const[a,b]=v.split(',').map(Number);return tc>=a&&tc<b};
+function mk(el,scn){const p=$('.'+el.dataset.p,scn),Ln=p.getTotalLength(),d=el.dataset,
+  o={lead:+d.lead,dur:+d.dur,cyc:+d.cycle,fin:+(d.fin||0),pop:d.pop&&$(`.popper[data-k="${d.pop}"]`,scn)};
+  const P=v=>p.getPointAtLength(Ln*Math.min(1,Math.max(0,v)));
+  const place=f=>{const q=P(f),a=P(f-.01),b=P(f+.01);let ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI,sx=1;if(Math.abs(ang)>95){ang+=180;sx=-1}
+    el.setAttribute('transform',`translate(${q.x.toFixed(1)} ${q.y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sx} 1)`)};
+  return {el,o,step(t){const tc=t%o.cyc,f=ease(Math.min(1,Math.max(0,(tc-o.lead)/o.dur)));place(f);
+    let op=Math.min(1,Math.max(0,(tc-o.fin)/.3));if(tc>o.cyc-.35)op=Math.min(op,(o.cyc-tc)/.35);el.style.opacity=inVis(el,tc)?op:0;
+    if(o.pop)o.pop.classList.toggle('pop',f>=1&&tc<o.cyc-.35)}}}
+const MV={},TICK=new URLSearchParams(location.search).get('tick')==='timer'?(f=>setTimeout(()=>f(performance.now()),33)):requestAnimationFrame,UNTICK=id=>{cancelAnimationFrame(id);clearTimeout(id)};
+function runScene(k){UNTICK(sraf);const scn=$$('.scn',WL)[k],ms=MV[k]||(MV[k]=$$('.mv',scn).map(e=>mk(e,scn))),vz=$$('.vz',scn),cyc=ms.length?ms[0].o.cyc:6;
+  const frame=t=>{ms.forEach(m=>m.step(t));vz.forEach(v=>v.style.opacity=inVis(v,t%cyc)?1:0)};
+  if(RM){frame(+(scn.dataset.stillT||0));return}
+  frame(0);const t0=performance.now();const tick=now=>{frame((now-t0)/1000);sraf=TICK(tick)};sraf=TICK(tick)}
+function showScene(k){if(k===curK)return;curK=k;$$('.scn',WL).forEach((sc,j)=>{sc.classList.toggle('on',j===k);if(j===k&&!RM){sc.classList.remove('run');sc.getBoundingClientRect();sc.classList.add('run')}});runScene(k)}
+const SK={fix:1,tow:2,both:3};
+function selectRole(i){curR=i;$$('.rtile',WL).forEach(t=>t.setAttribute('aria-pressed',+t.dataset.r===i));WL.classList.add('has-role');
+  const open=i===1;$('.usvc',WL).classList.toggle('open',open);WL.classList.toggle('svc-open',open);$$('.svc button',WL).forEach(b=>b.tabIndex=open?0:-1);
+  showScene(i===0?0:SK[curS]||1);updRole()}
+function selectSvc(sv){curS=sv;$$('.svc button',WL).forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===sv));showScene(SK[sv]);updRole()}
+function clearRole(){curR=curS=curK=null;UNTICK(sraf);WL.classList.remove('has-role','svc-open');$('.usvc',WL).classList.remove('open');
+  $$('.rtile,.svc button',WL).forEach(t=>t.setAttribute('aria-pressed','false'));$$('.scn',WL).forEach(sc=>sc.classList.remove('on','run'));updRole()}
+$('.rtiles',WL).onclick=e=>{const t=e.target.closest('.rtile');if(t)selectRole(+t.dataset.r)};
+$('.svc',WL).onclick=e=>{const b=e.target.closest('button');if(b)selectSvc(b.dataset.s)};
+$('.wcta',WL).onclick=()=>{ri=curR===0?0:curS==='tow'?2:1;$('#roleIc').innerHTML=ico(ROLES[ri][0]);$('#roleTx').textContent=ROLES[ri][1];go('s7')};
+$('#replay').onclick=()=>{clearRole();playAll()};
+updRole();
+/* preview deep link: ?role=0|1&svc=fix|tow|both&lang=en */
+{const q=new URLSearchParams(location.search);q.get('lang')&&$(`#welcome [data-l="${q.get('lang')}"]`)?.click();q.get('role')!==null&&selectRole(+q.get('role'));q.get('svc')&&selectSvc(q.get('svc'))}
+</script>
+</body>
+</html>

@@ -66,7 +66,7 @@ export default function AuthScreen({ navigation, route }: Props) {
   const [services, setServices] = useState<string[]>([]);
   const [radius, setRadius] = useState(mechanicAccount.serviceRadiusKm);
   const [mobileCapable, setMobileCapable] = useState(mechanicAccount.mobileCapable);
-  const [offersTowing, setOffersTowing] = useState(false);
+  const [offersTowing, setOffersTowing] = useState(route.params.offersTowing ?? false);
   // §1/§7 towing-company signup fields — deliberately small (free-text
   // pricing basis, a fixed short vehicle-type list) since there's no real
   // towing-company partner onboarded yet to design a fuller form against.

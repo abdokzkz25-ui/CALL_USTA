@@ -5,43 +5,14 @@ import { approveFleetJob, declineFleetJob, generateFleetInvite } from "./actions
 import EscalationAlert from "./EscalationAlert";
 import FleetLive, { type TruckView } from "./FleetLive";
 import { formatTRY } from "@/lib/money";
-
-// Display labels for the stored codes — copied from callusta-app's
-// src/i18n/tr.ts (`category`, `issue`); keep the two in sync.
-const CATEGORY_TR: Record<string, string> = {
-  diesel: "Yakıt / Dizel", tire: "Lastik", brakes: "Fren", electrical: "Elektrik",
-  engine: "Motor", transmission: "Şanzıman", trailer: "Dorse", reefer: "Frigo",
-};
-const ISSUE_TR: Record<string, Record<string, string>> = {
-  electrical: { wontStart: "Çalışmıyor / akü bitik", alternator: "Alternatör şarj etmiyor", fuse: "Sigorta attı", wiring: "Kablo kısa devre / tesisat hasarı", dashLights: "Gösterge ışıkları yanıp sönüyor", lights: "Far veya park lambası yanmıyor" },
-  engine: { wontStart: "Çalışmıyor", overheating: "Hararet yapıyor", lossOfPower: "Güç kaybı", checkEngine: "Motor arıza lambası / hata kodu", smoke: "Aşırı duman", oilLeak: "Yağ kaçağı" },
-  brakes: { airLeak: "Hava kaçağı (tıslama sesi)", warningLight: "Uyarı lambası / düşük hava basıncı", padsWorn: "Balatalar bitmiş", dragging: "Fren sürtüyor veya kilitliyor" },
-  tire: { blowout: "Lastik patladı", flat: "Lastik indi / yavaş hava kaçırıyor", valveStem: "Sibop kaçağı", unevenWear: "Düzensiz aşınma" },
-  diesel: { fuelGelling: "Mazot dondu (soğuk hava)", cloggedFilter: "Yakıt filtresi tıkalı", defFault: "AdBlue sistemi arızası", injector: "Enjektör sorunu" },
-  transmission: { wontShift: "Vites geçmiyor / viteste kaldı", slipping: "Kaçırıyor", clutch: "Debriyaj sorunu", grinding: "Vites geçerken ses yapıyor" },
-  trailer: { landingGear: "Dorse ayağı sıkıştı", lights: "Dorse lambaları yanmıyor", doorSeal: "Kapı / conta hasarı", coupling: "Beşinci teker / bağlantı sorunu" },
-  reefer: { notCooling: "Soğutmuyor", wontStart: "Çalışmıyor", alarmCode: "Alarm kodu", compressor: "Kompresör sorunu" },
-};
-// Job statuses (callusta-app jobsRepository.ts JobStatus) → Turkish badge.
-const STATUS_TR: Record<string, string> = {
-  requested: "Usta aranıyor", no_mechanic_available: "Usta bulunamadı", range_proposed: "Fiyat aralığı verildi",
-  range_pending_fleet_approval: "Aralık onayınızda", range_accepted: "Aralık onaylandı", awaiting_tow_for_repair: "Çekici bekleniyor",
-  mechanic_en_route: "Usta yolda", on_site_assessment: "Usta inceliyor", quoted: "Teklif verildi",
-  fleet_approval_pending: "Kesin fiyat onayınızda", tow_pending_fleet_approval: "Çekici fiyatı onayınızda",
-  accepted: "Onaylandı", repairing: "Tamir ediliyor", completed: "Tamamlandı", cancelled: "İptal",
-};
-const INVOICE_STATUS_TR: Record<string, string> = { paid: "ödendi", pending: "bekliyor", overdue: "gecikmiş" };
+import { getLang } from "../get-lang";
+import { FLEET_DICT, type FleetDict } from "./fleet-i18n";
 
 const PENDING = new Set(["range_pending_fleet_approval", "fleet_approval_pending", "tow_pending_fleet_approval"]);
 const CANCELLED = new Set(["cancelled", "no_mechanic_available"]);
 const SPEND = new Set(["accepted", "repairing", "completed"]); // firm price approved
 const tabOf = (s: string) => (PENDING.has(s) ? "pending" : s === "completed" ? "done" : CANCELLED.has(s) ? "cancelled" : "ongoing");
-const TABS = [
-  { key: "pending", label: "Onay bekleyen" },
-  { key: "ongoing", label: "Devam eden" },
-  { key: "done", label: "Tamamlanan" },
-  { key: "cancelled", label: "İptal" },
-] as const;
+const TABS = ["pending", "ongoing", "done", "cancelled"] as const;
 
 const BADGE: Record<string, string> = {
   pending: "bg-accent/10 text-accent-dark ring-accent/30",
@@ -50,29 +21,22 @@ const BADGE: Record<string, string> = {
   cancelled: "bg-panel text-muted ring-panel-line",
 };
 
-const TRUCK_STATE = {
-  moving: { label: "Yolda", color: "#16a34a" },
-  stopped: { label: "Duruyor", color: "#d97706" },
-  breakdown: { label: "Arıza · aktif iş", color: "#dc2626" },
-  stale: { label: "Konum eski", color: "#8a8478" },
-};
+const TRUCK_COLOR = { moving: "#16a34a", stopped: "#d97706", breakdown: "#dc2626", stale: "#8a8478" };
 const STALE_MIN = 15;
 
-const trDate = (iso: string) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
-const ago = (min: number) => (min < 1 ? "az önce" : min < 60 ? `${min} dk önce` : `${Math.floor(min / 60)} sa önce`);
 const range = (j: JobRow) =>
   j.price_range_min != null && j.price_range_max != null ? `${formatTRY(j.price_range_min)}–${formatTRY(j.price_range_max)}` : null;
 
-function jobTitle(j: JobRow) {
-  if (j.request_type === "tow_only") return "Sadece çekici";
-  if (j.request_type === "tow_and_repair") return "Çekici + tamir";
-  return j.category ? (CATEGORY_TR[j.category] ?? "Diğer arıza") : "Arıza belirsiz";
+function jobTitle(t: FleetDict, j: JobRow) {
+  if (j.request_type === "tow_only") return t.towOnly;
+  if (j.request_type === "tow_and_repair") return t.towAndRepair;
+  return j.category ? (t.category[j.category] ?? t.otherFault) : t.unknownFault;
 }
-const issue = (j: JobRow) => (j.subcategory ? (j.category && ISSUE_TR[j.category]?.[j.subcategory]) || "Diğer" : null);
-const spendKey = (j: JobRow) => (j.request_type === "repair" ? (j.category ? (CATEGORY_TR[j.category] ?? "Diğer") : "Diğer") : jobTitle(j));
+const issue = (t: FleetDict, j: JobRow) => (j.subcategory ? (j.category && t.issue[j.category]?.[j.subcategory]) || t.other : null);
+const spendKey = (t: FleetDict, j: JobRow) => (j.request_type === "repair" ? (j.category ? (t.category[j.category] ?? t.other) : t.other) : jobTitle(t, j));
 
-function Bars({ rows }: { rows: [string, number][] }) {
-  if (rows.length === 0) return <p className="text-sm text-muted">Bu ay onaylanmış harcama yok.</p>;
+function Bars({ rows, empty }: { rows: [string, number][]; empty: string }) {
+  if (rows.length === 0) return <p className="text-sm text-muted">{empty}</p>;
   const max = Math.max(...rows.map(([, v]) => v));
   return (
     <ul className="flex flex-col gap-3">
@@ -93,10 +57,23 @@ function Bars({ rows }: { rows: [string, number][] }) {
 
 function Kpi({ label, value, sub, hot }: { label: string; value: React.ReactNode; sub?: React.ReactNode; hot?: boolean }) {
   return (
-    <div className={`card p-4 ${hot ? "border-accent bg-accent text-white" : ""}`}>
-      <div className={`text-xs font-medium ${hot ? "text-white/85" : "text-muted"}`}>{label}</div>
-      <div className="mt-1 text-2xl font-bold tabular-nums sm:text-3xl">{value}</div>
-      {sub && <div className={`mt-1 text-xs ${hot ? "text-white/85" : "text-muted"}`}>{sub}</div>}
+    <div className={`rounded-2xl p-4 sm:p-5 ${hot ? "bg-accent text-white shadow-[0_18px_40px_-18px_rgba(214,83,28,0.9)]" : "bg-white/[0.06] ring-1 ring-white/10"}`}>
+      <div className="text-[11px] font-bold tracking-[0.12em] text-white/65 uppercase">{label}</div>
+      <div className="mt-2 text-3xl font-black tracking-tight tabular-nums sm:text-4xl">{value}</div>
+      {sub && <div className="mt-1.5 text-xs text-white/75">{sub}</div>}
+    </div>
+  );
+}
+
+/** Eyebrow + title, same rhythm as the landing page sections. */
+function SectionTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="text-xs font-extrabold tracking-[0.12em] text-accent-dark uppercase">{eyebrow}</p>
+        <h2 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{title}</h2>
+      </div>
+      {children}
     </div>
   );
 }
@@ -104,12 +81,17 @@ function Kpi({ label, value, sub, hot }: { label: string; value: React.ReactNode
 export default async function FleetDashboardPage({ searchParams }: PageProps<"/fleet">) {
   const profile = await getProfile();
   const requestTime = new Date();
+  const t = FLEET_DICT[await getLang()];
+  // Client components get plain strings only (no functions across the server boundary).
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { privacy: _privacy, ...mapText } = t.map;
+  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(t.locale, { day: "numeric", month: "short", year: "numeric" });
 
   if (!profile?.fleet_id) {
     return (
       <div>
-        <h1 className="mb-2 text-2xl font-bold">Filo Paneli</h1>
-        <p className="text-sm text-muted">Bu hesap bir filoya bağlı değil.</p>
+        <h1 className="mb-2 text-2xl font-bold">{t.panelTitle}</h1>
+        <p className="text-sm text-muted">{t.noFleet}</p>
       </div>
     );
   }
@@ -127,6 +109,7 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
     if (latestQuoteByJob.get(q.job_id)?.status === "accepted" && q.status !== "accepted") continue;
     latestQuoteByJob.set(q.job_id, q);
   }
+  const roster = db.fleet_drivers.filter((r) => r.fleet_id === fleetId);
   const nameOf = (id: string | null) => db.profiles.find((p) => p.id === id)?.full_name ?? "—";
 
   // §13 — every fleet-sponsored request routes here at whichever of the
@@ -158,120 +141,119 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
   for (const j of openJobs) if (j.truck_plate && !activeJobByPlate.has(j.truck_plate)) activeJobByPlate.set(j.truck_plate, j);
   const trucks: TruckView[] = db.trucks
     .filter((t) => t.fleet_id === fleetId)
-    .map((t) => {
-      const minutes = Math.max(0, Math.round((requestTime.getTime() - new Date(t.last_seen_at).getTime()) / 60000));
-      const job = activeJobByPlate.get(t.plate);
+    .map((tr) => {
+      const minutes = Math.max(0, Math.round((requestTime.getTime() - new Date(tr.last_seen_at).getTime()) / 60000));
+      const job = activeJobByPlate.get(tr.plate);
       const stale = minutes > STALE_MIN;
-      const state = TRUCK_STATE[stale ? "stale" : job ? "breakdown" : t.motion];
+      const state: TruckView["state"] = stale ? "stale" : job ? "breakdown" : tr.motion;
       return {
-        id: t.id, plate: t.plate, driver: nameOf(t.driver_id), lat: t.lat, lng: t.lng, place: t.place,
-        label: state.label, color: state.color, ago: ago(minutes), stale,
-        job: job ? `${jobTitle(job)} · ${STATUS_TR[job.status] ?? job.status}${job.provider_name ? ` · ${job.provider_name}` : ""}` : null,
+        id: tr.id, plate: tr.plate, driver: nameOf(tr.driver_id), lat: tr.lat, lng: tr.lng, place: tr.place,
+        model: tr.model ?? null, route: tr.route ?? null, progress: tr.progress ?? null, dir: tr.dir ?? 1,
+        state, label: t.truckState[state], color: TRUCK_COLOR[state], ago: t.ago(minutes), stale,
+        job: job ? `${jobTitle(t, job)} · ${t.status[job.status] ?? job.status}${job.provider_name ? ` · ${job.provider_name}` : ""}` : null,
       };
     })
     // exceptions first: breakdown, stale, then the rest
     .sort((a, b) => Number(!!b.job) - Number(!!a.job) || Number(b.stale) - Number(a.stale));
-  const moving = trucks.filter((t) => t.label === TRUCK_STATE.moving.label).length;
-  const brokenCount = trucks.filter((t) => t.job && !t.stale).length;
-  const staleCount = trucks.filter((t) => t.stale).length;
+  const moving = trucks.filter((tr) => tr.state === "moving").length;
+  const brokenCount = trucks.filter((tr) => tr.job && !tr.stale).length;
+  const staleCount = trucks.filter((tr) => tr.stale).length;
 
   const tabParam = (await searchParams).tab;
-  const tab = TABS.some((t) => t.key === tabParam) ? (tabParam as string) : "pending";
+  const tab = TABS.some((k) => k === tabParam) ? (tabParam as string) : "pending";
   const tabJobs = jobs.filter((j) => tabOf(j.status) === tab);
   const countOf = (k: string) => jobs.filter((j) => tabOf(j.status) === k).length;
 
   function amountText(j: JobRow) {
     const q = latestQuoteByJob.get(j.id);
-    if (j.status === "range_pending_fleet_approval") return `${range(j) ?? "—"} aralık · KDV dahil`;
-    if (q) return `${formatTRY(q.total)} ${q.status === "pending" ? "teklif" : j.status === "completed" ? "kesin" : "onaylı"} · KDV dahil`;
+    if (j.status === "range_pending_fleet_approval") return t.amount.range(range(j) ?? "—");
+    if (q) return `${formatTRY(q.total)} ${q.status === "pending" ? t.amount.quote : j.status === "completed" ? t.amount.firm : t.amount.approved} · ${t.amount.vat}`;
     const r = range(j);
-    if (r) return `${r} ${j.range_accepted_at ? "onaylı aralık" : "aralık"}`;
+    if (r) return `${r} ${j.range_accepted_at ? t.amount.approvedRange : t.amount.rangeWord}`;
     return "—";
   }
 
-  const roster = db.fleet_drivers.filter((r) => r.fleet_id === fleetId);
   const invites = db.fleet_invites.filter((i) => i.fleet_id === fleetId);
   const invoices = db.fleet_invoices.filter((i) => i.fleet_id === fleetId);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{fleet?.name ?? "Filo"}</h1>
-        <p className="mt-1 text-sm text-muted">
-          Şoförlerinizin tüm tamir ve çekici talepleri, tutarı ne olursa olsun onayınıza gelir. Ödeme vadesi: {fleet?.net_terms_days} gün.
+    <div className="flex flex-col gap-10">
+      <section className="relative overflow-hidden rounded-3xl bg-ink p-5 text-white sm:p-8">
+        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-accent/25 blur-3xl" />
+        <p className="relative inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
+          <span className="size-2 rounded-full bg-signal" /> {t.live}
         </p>
-      </div>
-
-      <EscalationAlert />
-
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Aktif tır (yolda / toplam)" value={`${moving} / ${trucks.length}`} sub={`${brokenCount} arızalı · ${staleCount} konum eski`} />
-        <Kpi label="Açık işler" value={openJobs.length} sub={`${countOf("ongoing")} devam ediyor`} />
+        <h1 className="relative mt-4 text-3xl font-black tracking-tight sm:text-4xl">{fleet?.name ?? t.fleet}</h1>
+        <p className="relative mt-2 max-w-2xl text-sm leading-relaxed text-white/75">
+          {t.summary(trucks.length, roster.length, fleet?.tax_number ?? null, fleet?.net_terms_days)} {t.summary2}
+        </p>
+        <div className="relative mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label={t.kpi.trucks} value={`${moving} / ${trucks.length}`} sub={t.kpi.trucksSub(brokenCount, staleCount)} />
+        <Kpi label={t.kpi.open} value={openJobs.length} sub={t.kpi.openSub(countOf("ongoing"))} />
         <Kpi
-          label="Onayınızı bekleyen"
+          label={t.kpi.pending}
           value={pendingJobs.length}
           hot={pendingJobs.length > 0}
-          sub={pendingJobs.length > 0 ? <Link href="?tab=pending#isler" className="underline">Hemen incele →</Link> : "Bekleyen karar yok"}
+          sub={pendingJobs.length > 0 ? <Link href="?tab=pending#isler" className="underline">{t.kpi.reviewNow}</Link> : t.kpi.noPending}
         />
         <Kpi
-          label="Bu ay harcama"
+          label={t.kpi.spend}
           value={formatTRY(spendThis)}
-          sub={diffPct == null ? "Geçen ay harcama yok" : `Geçen ay ${formatTRY(spendLast)} · ${diffPct > 0 ? "▲" : diffPct < 0 ? "▼" : "="} %${Math.abs(diffPct)}`}
+          sub={diffPct == null ? t.kpi.noLastSpend : `${t.kpi.lastMonth} ${formatTRY(spendLast)} · ${diffPct > 0 ? "▲" : diffPct < 0 ? "▼" : "="} ${t.kpi.pct(Math.abs(diffPct))}`}
         />
+        </div>
       </section>
 
+      <EscalationAlert text={t.escalation} />
+
       <section>
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-          <h2 className="text-lg font-bold">Tırlarınız nerede?</h2>
-          <ul className="flex flex-wrap gap-3 text-xs text-muted">
-            {Object.values(TRUCK_STATE).map((s) => (
-              <li key={s.label} className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full" style={{ background: s.color }} />
-                {s.label}
+        <SectionTitle eyebrow={t.map.eyebrow} title={t.map.title}>
+          <ul className="flex flex-wrap gap-2 text-xs font-medium text-muted">
+            {(Object.keys(TRUCK_COLOR) as (keyof typeof TRUCK_COLOR)[]).map((k) => (
+              <li key={k} className="flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 ring-1 ring-panel-line">
+                <span className="size-2.5 rounded-full" style={{ background: TRUCK_COLOR[k] }} />
+                {t.truckState[k]}
               </li>
             ))}
           </ul>
-        </div>
+        </SectionTitle>
         {trucks.length === 0 ? (
-          <p className="card p-4 text-sm text-muted">Henüz konumu bilinen tır yok.</p>
+          <p className="card p-4 text-sm text-muted">{t.map.empty}</p>
         ) : (
-          <FleetLive trucks={trucks} />
+          <FleetLive trucks={trucks} text={mapText} />
         )}
         <p className="mt-2 text-xs text-muted">
-          Gizlilik: Konumlar yalnızca bu filoya ait araçlar için, sürücünün son bildirdiği noktadır; başka filolar bu
-          verileri göremez. {STALE_MIN} dakikadan eski konumlar uyarıyla gösterilir. Harita{" "}
-          {requestTime.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} itibarıyla durumu gösterir; güncellemek için
-          sayfayı yenileyin. Bu ekrandaki veriler demo verisidir.
+          {t.map.privacy(STALE_MIN, requestTime.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }))}
         </p>
       </section>
 
       <section id="isler">
-        <h2 className="mb-3 text-lg font-bold">İşler</h2>
-        <nav className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-panel p-1 sm:flex" aria-label="İş filtresi">
-          {TABS.map((t) => (
+        <SectionTitle eyebrow={t.jobs.eyebrow} title={t.jobs.title} />
+        <nav className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-panel p-1 sm:inline-flex sm:rounded-full" aria-label={t.jobs.filter}>
+          {TABS.map((k) => (
             <Link
-              key={t.key}
-              href={`?tab=${t.key}#isler`}
+              key={k}
+              href={`?tab=${k}#isler`}
               scroll={false}
-              aria-current={tab === t.key ? "page" : undefined}
-              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-center text-sm font-semibold transition ${tab === t.key ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+              aria-current={tab === k ? "page" : undefined}
+              className={`flex-1 whitespace-nowrap rounded-full px-4 py-2 text-center text-sm font-semibold transition ${tab === k ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}
             >
-              {t.label} <span className={t.key === "pending" && countOf("pending") > 0 ? "text-accent" : ""}>({countOf(t.key)})</span>
+              {t.tabs[k]} <span className={k === "pending" && countOf("pending") > 0 ? "text-accent" : ""}>({countOf(k)})</span>
             </Link>
           ))}
         </nav>
 
         {tabJobs.length === 0 ? (
-          <p className="card p-6 text-center text-sm text-muted">Bu listede iş yok.</p>
+          <p className="card p-6 text-center text-sm text-muted">{t.jobs.empty}</p>
         ) : tab === "pending" ? (
           <div className="flex flex-col gap-3">
             {tabJobs.map((j) => {
               const gateLabel =
                 j.status === "range_pending_fleet_approval"
-                  ? "Fiyat aralığı onayı — usta henüz yola çıkmadı"
+                  ? t.jobs.gateRange
                   : j.status === "tow_pending_fleet_approval"
-                    ? "Çekici fiyatı onayı"
-                    : "Kesin fiyat onayı — usta arızayı yerinde inceledi";
+                    ? t.jobs.gateTow
+                    : t.jobs.gateFirm;
               // §23 — display of the driver's silent 15-min clock, not a
               // separate deadline the fleet manager is held to.
               const pendingMinutes = j.fleet_pending_since ? Math.round((requestTime.getTime() - new Date(j.fleet_pending_since).getTime()) / 60000) : null;
@@ -281,17 +263,17 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
                       <div className="text-sm font-semibold">
-                        {jobTitle(j)}
-                        {issue(j) ? ` — ${issue(j)}` : ""}
+                        {jobTitle(t, j)}
+                        {issue(t, j) ? ` — ${issue(t, j)}` : ""}
                         {j.truck_plate && <span className="ml-1 font-mono">· {j.truck_plate}</span>}
-                        {escalated && <span className="ml-2 text-xs text-red-700">● şoför tekrar hatırlattı</span>}
+                        {escalated && <span className="ml-2 text-xs text-red-700">{t.jobs.reminded}</span>}
                       </div>
                       <div className="mt-0.5 text-lg font-bold tabular-nums">{amountText(j)}</div>
                       <div className="text-sm text-muted">
                         {nameOf(j.driver_id)}
                         {j.provider_name && ` · ${j.provider_name}`}
                         {j.location && ` · ${j.location}`}
-                        {pendingMinutes != null && ` · ${pendingMinutes} dk bekliyor`}
+                        {pendingMinutes != null && ` · ${t.jobs.waiting(pendingMinutes)}`}
                       </div>
                       <div className="mt-1 text-xs text-muted">{gateLabel}</div>
                       {j.status === "range_pending_fleet_approval" && j.range_comment && (
@@ -299,7 +281,7 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
                       )}
                     </div>
                     <form action={approveFleetJob.bind(null, j.id, j.status)}>
-                      <button type="submit" className="btn-primary w-full sm:w-auto">Onayla</button>
+                      <button type="submit" className="btn-primary w-full sm:w-auto">{t.jobs.approve}</button>
                     </form>
                   </div>
                   <form
@@ -309,9 +291,9 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
                     }}
                     className="flex gap-2"
                   >
-                    <input name="reason" placeholder="Gerekçe (şoföre gösterilir)" aria-label="Ret gerekçesi" className="field mt-0 flex-1" />
+                    <input name="reason" placeholder={t.jobs.reasonPlaceholder} aria-label={t.jobs.reasonLabel} className="field mt-0 flex-1" />
                     <button type="submit" className="rounded-lg border border-red-700 px-4 text-sm font-semibold text-red-700 transition hover:bg-red-50">
-                      Reddet
+                      {t.jobs.decline}
                     </button>
                   </form>
                 </div>
@@ -323,33 +305,29 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="border-b border-panel-line bg-panel/60 text-xs uppercase tracking-wide text-muted">
                 <tr>
-                  <th className="px-4 py-2.5 font-semibold">İş türü</th>
-                  <th className="px-4 py-2.5 font-semibold">Plaka</th>
-                  <th className="px-4 py-2.5 font-semibold">Sürücü</th>
-                  <th className="px-4 py-2.5 font-semibold">Servis / çekici</th>
-                  <th className="px-4 py-2.5 font-semibold">Durum</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Tutar</th>
-                  <th className="px-4 py-2.5 font-semibold">Tarih</th>
+                  {t.jobs.cols.map((c, i) => (
+                    <th key={c} className={`px-4 py-2.5 font-semibold ${i === 5 ? "text-right" : ""}`}>{c}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-panel-line">
                 {tabJobs.map((j) => (
                   <tr key={j.id} className="align-top">
                     <td className="px-4 py-3">
-                      <div className="font-medium">{jobTitle(j)}</div>
-                      {issue(j) && <div className="text-xs text-muted">{issue(j)}</div>}
-                      {j.status === "cancelled" && j.cancel_reason && <div className="text-xs text-muted">Gerekçe: {j.cancel_reason}</div>}
+                      <div className="font-medium">{jobTitle(t, j)}</div>
+                      {issue(t, j) && <div className="text-xs text-muted">{issue(t, j)}</div>}
+                      {j.status === "cancelled" && j.cancel_reason && <div className="text-xs text-muted">{t.jobs.reason}: {j.cancel_reason}</div>}
                     </td>
                     <td className="px-4 py-3 font-mono whitespace-nowrap">{j.truck_plate ?? "—"}</td>
                     <td className="px-4 py-3">{nameOf(j.driver_id)}</td>
                     <td className="px-4 py-3">{j.provider_name ?? "—"}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${BADGE[tabOf(j.status)]}`}>
-                        {STATUS_TR[j.status] ?? j.status}
+                        {t.status[j.status] ?? j.status}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right font-semibold whitespace-nowrap tabular-nums">{amountText(j)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-muted">{trDate(j.created_at)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-muted">{fmtDate(j.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -358,43 +336,46 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
         )}
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="card p-5">
-          <h2 className="mb-1 text-base font-bold">Bu ay — kategoriye göre</h2>
-          <p className="mb-4 text-xs text-muted">Onaylanan kesin fiyatlar, KDV dahil. Ödeme doğrudan servise / çekiciye yapılır.</p>
-          <Bars rows={sumBy(spendKey)} />
+      <section>
+        <SectionTitle eyebrow={t.spend.eyebrow} title={t.spend.title} />
+        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="card rounded-2xl p-5">
+          <h2 className="mb-1 text-base font-bold">{t.spend.byCategory}</h2>
+          <p className="mb-4 text-xs text-muted">{t.spend.byCategoryNote}</p>
+          <Bars rows={sumBy((j) => spendKey(t, j))} empty={t.noSpend} />
         </div>
-        <div className="card p-5">
-          <h2 className="mb-1 text-base font-bold">Bu ay — tıra göre</h2>
-          <p className="mb-4 text-xs text-muted">Plaka bazında onaylanan harcama, KDV dahil.</p>
-          <Bars rows={sumBy((j) => j.truck_plate ?? "Plakasız")} />
+        <div className="card rounded-2xl p-5">
+          <h2 className="mb-1 text-base font-bold">{t.spend.byTruck}</h2>
+          <p className="mb-4 text-xs text-muted">{t.spend.byTruckNote}</p>
+          <Bars rows={sumBy((j) => j.truck_plate ?? t.spend.noPlate).slice(0, 8)} empty={t.noSpend} />
+        </div>
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="card p-5">
-          <h2 className="mb-1 text-base font-bold">Şoförler ({roster.length})</h2>
+      <section>
+        <SectionTitle eyebrow={t.team.eyebrow} title={t.team.title} />
+        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="card rounded-2xl p-5">
+          <h2 className="mb-1 text-base font-bold">{t.team.drivers} ({roster.length})</h2>
           {roster.length === 0 ? (
-            <p className="mb-4 text-sm text-muted">Henüz bağlı şoför yok — başlamak için bir katılım bağlantısı gönderin.</p>
+            <p className="mb-4 text-sm text-muted">{t.team.noDrivers}</p>
           ) : (
             <ul className="mb-4 flex flex-wrap gap-2 pt-2">
-              {roster.map((r) => (
+              {roster.slice(0, 18).map((r) => (
                 <li key={r.driver_id} className="rounded-full bg-panel px-3 py-1 text-sm">{nameOf(r.driver_id)}</li>
               ))}
+              {roster.length > 18 && <li className="px-2 py-1 text-sm text-muted">{t.team.moreDrivers(roster.length - 18)}</li>}
             </ul>
           )}
-          <p className="mb-3 text-xs text-muted">
-            Her bağlantı tek bir şoför için, bir kez kullanılır. SMS, WhatsApp veya e-postayla gönderebilirsiniz —
-            şoförün katılıp profilini doldurması için filonuzun onaylanmasını beklemesi gerekmez.
-          </p>
+          <p className="mb-3 text-xs text-muted">{t.team.inviteNote}</p>
           <form action={generateFleetInvite} className="mb-3">
-            <button type="submit" className="btn-primary">Şoför katılım bağlantısı oluştur</button>
+            <button type="submit" className="btn-primary">{t.team.createInvite}</button>
           </form>
           {invites.length > 0 && (
             <ul className="flex flex-col gap-1 text-xs">
               {invites.map((inv) => {
                 const expired = new Date(inv.expires_at) < requestTime;
-                const statusLabel = inv.used_by ? `${trDate(inv.used_at!)} tarihinde kullanıldı` : expired ? "süresi doldu" : "henüz kullanılmadı";
+                const statusLabel = inv.used_by ? t.team.usedOn(fmtDate(inv.used_at!)) : expired ? t.team.expired : t.team.unused;
                 return (
                   <li key={inv.id} className={`break-all ${inv.used_by || expired ? "text-muted" : ""}`}>
                     <code className="rounded bg-panel px-1">callusta://join-fleet?token={inv.token}</code> — {statusLabel}
@@ -404,21 +385,20 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
             </ul>
           )}
         </div>
-        <div className="card p-5">
-          <h2 className="mb-2 text-base font-bold">Fatura geçmişi ({invoices.length})</h2>
+        <div className="card rounded-2xl p-5">
+          <h2 className="mb-2 text-base font-bold">{t.team.invoices} ({invoices.length})</h2>
           {invoices.length === 0 ? (
-            <p className="text-sm text-muted">
-              Henüz fatura kaydı yok. Uygulama içinden kartla ödeme alınmıyor; servis ve çekici ücretleri doğrudan hizmet verene ödenir.
-            </p>
+            <p className="text-sm text-muted">{t.team.noInvoices}</p>
           ) : (
             <ul className="flex flex-col gap-1 text-sm">
               {invoices.map((inv) => (
                 <li key={inv.id}>
-                  {formatTRY(inv.amount)} · {INVOICE_STATUS_TR[inv.status] ?? inv.status} · düzenlenme {trDate(inv.issued_at)}
+                  {formatTRY(inv.amount)} · {t.invoiceStatus[inv.status] ?? inv.status} · {t.team.issued} {fmtDate(inv.issued_at)}
                 </li>
               ))}
             </ul>
           )}
+        </div>
         </div>
       </section>
     </div>

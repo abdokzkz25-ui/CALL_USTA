@@ -6,7 +6,7 @@ export type RootStackParamList = {
   Welcome: undefined;
   // inviteToken: present when opened via a fleet manager's driver
   // join-link (callusta://join-fleet?token=...) — see App.tsx.
-  Auth: { role: Role; inviteToken?: string };
+  Auth: { role: Role; inviteToken?: string; offersTowing?: boolean };
   ForgotPassword: { role: Role };
   ResetPassword: undefined;
   Home: undefined;

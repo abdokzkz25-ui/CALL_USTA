@@ -1,0 +1,10 @@
+.shell :global(.text-muted) { color: #5f5a50; }
+.shell :global(a:focus-visible),
+.shell :global(button:focus-visible),
+.shell :global(input:focus-visible) { outline: 3px solid var(--color-accent-dark); outline-offset: 4px; }
+.shell :global(.uc-logo) { min-height: 44px; }
+.shell :global(.uc-logo .text-accent) { color: var(--color-accent-dark); }
+.shell :global(.field) { margin-top: 0; min-height: 48px; border-radius: 14px; padding: 13px 14px; font-size: 15px; font-weight: 400; }
+.shell :global(.field::placeholder) { color: #5f5a50; opacity: 1; }
+.shell :global(.btn-primary) { min-height: 56px; border-radius: 999px; padding: 16px 28px; background: var(--color-accent-dark); font-size: 16px; font-weight: 700; }
+.shell :global(.btn-primary:hover) { background: var(--color-ink); }

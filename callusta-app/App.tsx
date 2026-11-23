@@ -5,6 +5,10 @@ import { NavigationContainer, createNavigationContainerRef } from '@react-naviga
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
+import { useFonts } from 'expo-font';
+import { Archivo_700Bold, Archivo_800ExtraBold } from '@expo-google-fonts/archivo';
+import { IBMPlexSans_400Regular, IBMPlexSans_600SemiBold, IBMPlexSans_700Bold } from '@expo-google-fonts/ibm-plex-sans';
+import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';
 import { RootStackParamList } from './src/navigation/types';
 import { I18nProvider } from './src/i18n';
 import { ToastHost } from './src/components/Toast';
@@ -52,6 +56,14 @@ function extractJoinFleetToken(url: string): string | null {
 // Demo mode — accounts live in memory, so every launch starts signed out
 // on Welcome (see src/lib/demoAuth.ts).
 export default function App() {
+  // Sol design fonts. On a load error we still render: text falls back to
+  // the system font rather than leaving the app stuck on a blank screen.
+  const [fontsLoaded, fontError] = useFonts({
+    Archivo_700Bold, Archivo_800ExtraBold,
+    IBMPlexSans_400Regular, IBMPlexSans_600SemiBold, IBMPlexSans_700Bold,
+    IBMPlexMono_600SemiBold,
+  });
+
   // Driver join-link: store the token immediately (survives a cold start,
   // see src/lib/fleetInvite.ts) and,
   // if navigation is already mounted (the normal warm-app case — a
@@ -70,6 +82,8 @@ export default function App() {
     Linking.getInitialURL().then((url) => { if (url) applyJoinFleetUrl(url); });
     return () => sub.remove();
   }, []);
+
+  if (!fontsLoaded && !fontError) return null;
 
   return (
     <I18nProvider>
