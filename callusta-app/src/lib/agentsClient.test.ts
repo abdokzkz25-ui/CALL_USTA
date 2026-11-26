@@ -48,3 +48,22 @@ async function main() {
   console.log('agentsClient: all passed');
 }
 main().catch((e) => { console.error(e); throw e; });
+
+// pickFromSpeech — usta hands-free replies
+import { pickFromSpeech } from './agentsClient';
+assert.equal(pickFromSpeech('İki', 3), 2);
+assert.equal(pickFromSpeech(' Birinci işe bakalım.', 3), 1);
+assert.equal(pickFromSpeech('üç', 3), 3);
+assert.equal(pickFromSpeech('üç', 2), null); // only 2 jobs listed
+assert.equal(pickFromSpeech('Geç', 3), 'skip');
+assert.equal(pickFromSpeech('number two please', 3), 2);
+assert.equal(pickFromSpeech('Два', 3), 2);
+assert.equal(pickFromSpeech('hmm', 3), null);
+console.log('pickFromSpeech ok');
+
+import { isYes } from './agentsClient';
+assert.equal(isYes('tmm'), true);
+assert.equal(isYes('Evet, ekle'), true);
+assert.equal(isYes('lastik patladı tamam mı bilmiyorum ama duman var'), false);
+assert.equal(isYes('hayır'), false);
+console.log('isYes ok');

@@ -78,3 +78,10 @@ body {
 .truck-pin__plate { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 1px 6px; border-radius: 4px; background: #201d18; color: #fff; font: 700 10px/1.5 var(--font-mono); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
 .truck-pin:hover .truck-pin__plate, .truck-pin:focus-visible .truck-pin__plate { opacity: 1; }
 .truck-pin:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 999px; }
+/* Followed truck: bigger dot, plate always shown, a pulsing ring. */
+.truck-pin--followed { z-index: 2; }
+.truck-pin--followed .truck-pin__dot { transform: scale(1.35); }
+.truck-pin--followed .truck-pin__plate { opacity: 1; }
+.truck-pin--followed::after { content: ""; position: absolute; inset: -6px; border-radius: 999px; border: 2px solid var(--c); animation: truck-follow 1.6s ease-out infinite; pointer-events: none; }
+@keyframes truck-follow { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .truck-pin--followed::after { animation: none; } }

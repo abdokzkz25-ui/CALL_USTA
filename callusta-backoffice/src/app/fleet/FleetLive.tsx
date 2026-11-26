@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { FOCUS_EVENT } from "./ShowOnMap";
 import type { RouteId } from "@/lib/demo/routes";
 import type { FleetDict } from "./fleet-i18n";
 
@@ -35,18 +36,32 @@ const TruckMap3D = dynamic(() => import("./TruckMap3D"), {
 
 export default function FleetLive({ trucks, text }: { trucks: TruckView[]; text: MapText }) {
   const [focusId, setFocusId] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+
+  // A job card's "Show on map": bring the map into view and follow that truck.
+  useEffect(() => {
+    const onFocus = (e: Event) => {
+      const truck = trucks.find((t) => t.plate === (e as CustomEvent<string>).detail);
+      if (!truck) return;
+      box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setFocusId(truck.id);
+    };
+    window.addEventListener(FOCUS_EVENT, onFocus);
+    return () => window.removeEventListener(FOCUS_EVENT, onFocus);
+  }, [trucks]);
 
   return (
-    <div className="card grid overflow-hidden rounded-2xl shadow-[0_30px_60px_-35px_rgba(32,29,24,0.5)] lg:grid-cols-[1fr_340px]">
+    <div ref={box} className="card grid overflow-hidden rounded-2xl shadow-[0_30px_60px_-35px_rgba(32,29,24,0.5)] lg:grid-cols-[1fr_340px]">
       <div className="relative z-0 h-80 border-b border-panel-line sm:h-[520px] lg:h-[600px] lg:border-r lg:border-b-0">
-        <TruckMap3D trucks={trucks} focusId={focusId} text={text} />
+        <TruckMap3D trucks={trucks} focusId={focusId} onFocus={setFocusId} text={text} />
       </div>
       <ul className="max-h-[420px] divide-y lg:max-h-[600px] divide-panel-line overflow-y-auto">
         {trucks.map((t) => (
           <li key={t.id}>
             <button
               type="button"
-              onClick={() => setFocusId(t.id)}
+              onClick={() => setFocusId(focusId === t.id ? null : t.id)}
+              aria-pressed={focusId === t.id}
               className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-panel ${focusId === t.id ? "bg-panel" : ""}`}
             >
               <span className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: t.color }} aria-hidden />

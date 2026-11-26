@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { db, type JobRow } from "@/lib/demo/db";
+import { db, demoAge, type JobRow } from "@/lib/demo/db";
+import ShowOnMap from "./ShowOnMap";
 import { getProfile } from "@/lib/auth/profile";
 import { approveFleetJob, declineFleetJob, generateFleetInvite } from "./actions";
 import EscalationAlert from "./EscalationAlert";
@@ -142,7 +143,7 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
   const trucks: TruckView[] = db.trucks
     .filter((t) => t.fleet_id === fleetId)
     .map((tr) => {
-      const minutes = Math.max(0, Math.round((requestTime.getTime() - new Date(tr.last_seen_at).getTime()) / 60000));
+      const minutes = Math.max(0, Math.round(demoAge(tr.last_seen_at, requestTime.getTime()) / 60000));
       const job = activeJobByPlate.get(tr.plate);
       const stale = minutes > STALE_MIN;
       const state: TruckView["state"] = stale ? "stale" : job ? "breakdown" : tr.motion;
@@ -162,6 +163,7 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
   const tabParam = (await searchParams).tab;
   const tab = TABS.some((k) => k === tabParam) ? (tabParam as string) : "pending";
   const tabJobs = jobs.filter((j) => tabOf(j.status) === tab);
+  const fleetPlates = new Set(trucks.map((tr) => tr.plate));
   const countOf = (k: string) => jobs.filter((j) => tabOf(j.status) === k).length;
 
   function amountText(j: JobRow) {
@@ -280,9 +282,12 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
                         <div className="mt-1 text-xs italic text-muted">&ldquo;{j.range_comment}&rdquo;</div>
                       )}
                     </div>
-                    <form action={approveFleetJob.bind(null, j.id, j.status)}>
-                      <button type="submit" className="btn-primary w-full sm:w-auto">{t.jobs.approve}</button>
-                    </form>
+                    <div className="flex flex-wrap gap-2 sm:flex-col sm:items-stretch">
+                      <form action={approveFleetJob.bind(null, j.id, j.status)}>
+                        <button type="submit" className="btn-primary w-full sm:w-auto">{t.jobs.approve}</button>
+                      </form>
+                      {j.truck_plate && fleetPlates.has(j.truck_plate) && <ShowOnMap plate={j.truck_plate} label={t.jobs.showOnMap} urgent={escalated} />}
+                    </div>
                   </div>
                   <form
                     action={async (formData: FormData) => {
@@ -318,7 +323,12 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
                       {issue(t, j) && <div className="text-xs text-muted">{issue(t, j)}</div>}
                       {j.status === "cancelled" && j.cancel_reason && <div className="text-xs text-muted">{t.jobs.reason}: {j.cancel_reason}</div>}
                     </td>
-                    <td className="px-4 py-3 font-mono whitespace-nowrap">{j.truck_plate ?? "—"}</td>
+                    <td className="px-4 py-3 font-mono whitespace-nowrap">
+                      {j.truck_plate ?? "—"}
+                      {tab === "ongoing" && j.truck_plate && fleetPlates.has(j.truck_plate) && (
+                        <div className="mt-1 font-sans"><ShowOnMap plate={j.truck_plate} label={t.jobs.showOnMap} /></div>
+                      )}
+                    </td>
                     <td className="px-4 py-3">{nameOf(j.driver_id)}</td>
                     <td className="px-4 py-3">{j.provider_name ?? "—"}</td>
                     <td className="px-4 py-3">

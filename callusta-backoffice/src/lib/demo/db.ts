@@ -115,7 +115,18 @@ export function newId(prefix: string) {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
-const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+/** When the seed ran. Seeded "last seen" ages are relative to this, so a
+ * server left running for hours doesn't turn every demo truck stale. */
+// Lives on globalThis next to the db (which survives hot reloads), so the
+// two never disagree about when the seed ran.
+const g = globalThis as unknown as { __callustaSeededAtV4?: number };
+export const SEEDED_AT = (g.__callustaSeededAtV4 ??= Date.now());
+/** Demo clock for a seeded timestamp: keeps its original age; real updates pass through. */
+export const demoAge = (iso: string, now: number) => {
+  const t = new Date(iso).getTime();
+  return t <= SEEDED_AT ? SEEDED_AT - t : now - t;
+};
+const minutesAgo = (m: number) => new Date(SEEDED_AT - m * 60_000).toISOString();
 // Dated inside the current calendar month (clamped to its first moment), so
 // the dashboard's "bu ay" numbers are stable whatever day the server starts.
 function thisMonth(days: number) {
@@ -299,8 +310,8 @@ function seed(): Db {
 
 // Key bumped when the seed's shape changes, so a running dev server reseeds
 // instead of serving an old-shaped object kept from before a hot reload.
-const globalForDb = globalThis as unknown as { __callustaDemoDbV3?: Db };
-export const db: Db = (globalForDb.__callustaDemoDbV3 ??= seed());
+const globalForDb = globalThis as unknown as { __callustaDemoDbV4?: Db };
+export const db: Db = (globalForDb.__callustaDemoDbV4 ??= seed());
 
 const MAX_LEADS = 5000;
 

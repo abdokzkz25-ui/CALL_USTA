@@ -241,8 +241,8 @@ db.jobs.push(
 
 // Finished jobs + reviews: history for the seeded driver accounts and
 // rating data for the providers.
-const pastJob = (driver_id: string, mechanic_id: string, category: IssueCategoryId, description: string, days: number, total: number, rating: number) => {
-  const job = baseJob({ driver_id, mechanic_id, category, description, status: 'completed', repair_location: 'mobile', ...near(0, 0), created_at: daysAgo(days), updated_at: daysAgo(days) });
+const pastJob = (driver_id: string, mechanic_id: string, category: IssueCategoryId, description: string, days: number, total: number, rating: number, subcategory: string | null = null) => {
+  const job = baseJob({ driver_id, mechanic_id, category, subcategory, description, status: 'completed', repair_location: 'mobile', ...near(0, 0), created_at: daysAgo(days), updated_at: daysAgo(days) });
   db.jobs.push(job);
   db.quotes.push({ id: newId('quote'), job_id: job.id, mechanic_id, towing_company_id: null, line_items: [{ key: 'labor', amount: total }], total, status: 'accepted', created_at: daysAgo(days) });
   db.reviews.push({ id: newId('review'), job_id: job.id, author_id: driver_id, rating, comment: null });
@@ -251,10 +251,40 @@ pastJob('demo-driver', SIM_MECHANIC_ID, 'electrical', 'Alternatör kayışı kop
 pastJob('demo-driver', 'sim-mechanic-2', 'brakes', 'Fren balatası değişimi.', 6, 8400, 4);
 pastJob('demo-fleet-driver', 'sim-mechanic-3', 'engine', 'Turbo hortumu patladı.', 9, 10850, 5);
 pastJob('demo-fleet-driver', SIM_MECHANIC_ID, 'tire', 'Lastik değişimi, emniyet şeridinde.', 12, 5800, 4);
+// Older finished jobs from all providers: the anonymous market range the usta
+// sees on the price screen (lib/priceStats). Demo figures, not real market data.
+for (const [cat, sub, desc, total, mech, days] of [
+  ['tire', 'blowout', 'Ön lastik patladı, yol kenarında değişim.', 6200, SIM_MECHANIC_ID, 15],
+  ['tire', 'blowout', 'Dorse lastiği patladı.', 5400, 'sim-mechanic-2', 18],
+  ['tire', 'blowout', 'Sağ ön lastik patlak, yedek takıldı.', 7100, 'sim-mechanic-3', 21],
+  ['tire', 'flat', 'Lastik inik, tamir edildi.', 2600, 'sim-mechanic-2', 24],
+  ['tire', 'blowout', 'Gece lastik patlaması, TEM.', 8300, SIM_MECHANIC_ID, 27],
+  ['brakes', 'airLeak', 'Fren hava hortumu kaçak, değişti.', 3900, 'sim-mechanic-2', 14],
+  ['brakes', 'airLeak', 'Hava kurutucu ve hortum.', 6800, SIM_MECHANIC_ID, 19],
+  ['brakes', 'airLeak', 'Fren körüğü kaçırıyor.', 5200, 'sim-mechanic-3', 23],
+  ['brakes', 'padsWorn', 'Balata değişimi ön aks.', 9100, 'sim-mechanic-2', 30],
+  ['electrical', 'alternator', 'Alternatör değişimi.', 11500, 'sim-mechanic-2', 16],
+  ['electrical', 'wontStart', 'Akü bitik, takviye + akü.', 4800, SIM_MECHANIC_ID, 22],
+  ['electrical', 'dashLights', 'Şase bağlantısı gevşek.', 2900, 'sim-mechanic-2', 26],
+  ['engine', null, 'Enjektör temizliği.', 14500, 'sim-mechanic-3', 17],
+  ['engine', null, 'Su pompası değişimi.', 12800, 'sim-mechanic-3', 29],
+] as const) {
+  pastJob(SIM_DRIVER_ID, mech, cat, desc, days, total, 5, sub);
+}
+
+// Two open requests so a freshly logged-in usta always has something in
+// "Açık istekler" (a driver's own request gets claimed by the simulated usta
+// within seconds). No pin, so the radius filter never hides them.
+for (const [category, subcategory, description, blocking] of [
+  ['tire', 'blowout', 'TEM otoyolu Gebze çıkışı, sağ ön lastik patladı. Tır emniyet şeridinde, yük var.', true],
+  ['brakes', 'airLeak', 'Fren havası kaçırıyor, basınç düşüyor. D-100 Dilovası, park alanında bekliyor.', false],
+] as const) {
+  db.jobs.push(baseJob({ driver_id: SIM_DRIVER_ID, category, subcategory, description, blocking_traffic: blocking }));
+}
 
 // Jobs a demo scenario wants frozen in one state (overdue fleet approval,
 // nobody accepting, …) — simulateCounterparty() leaves these alone.
-export const simPausedJobIds = new Set<string>();
+export const simPausedJobIds = new Set<string>(db.jobs.filter((j) => j.status === 'requested').map((j) => j.id));
 
 export function findJob(id: string) {
   return db.jobs.find((j) => j.id === id) ?? null;

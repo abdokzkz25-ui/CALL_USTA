@@ -3,7 +3,7 @@
 
 export type AgentRun = {
   id: string;
-  agent: "intake" | "quote" | "status";
+  agent: "intake" | "quote" | "status" | "handsfree";
   userId: string | null;
   jobId: string | null;
   inputKind: "audio" | "text";
@@ -29,6 +29,8 @@ export function logRun(r: Omit<AgentRun, "id" | "createdAt" | "humanDecision">):
   for (let i = _runs.length - 1; i >= 0; i--) if (_runs[i].createdAt.getTime() < cutoff) _runs.splice(i, 1);
   const run: AgentRun = { ...r, id: crypto.randomUUID(), humanDecision: null, createdAt: new Date() };
   _runs.push(run);
+  // Dev trace: one line per run so a failing phone test is visible in the server log.
+  if (process.env.NODE_ENV !== "production") console.log(`[agents] ${r.agent} ${r.inputKind} ${r.status} ${r.latencyMs}ms "${(r.transcript ?? "").slice(0, 80)}"`);
   return run;
 }
 

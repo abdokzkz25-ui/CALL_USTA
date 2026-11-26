@@ -81,6 +81,8 @@ const tr = {
     view2d: "2B görünüm",
     view3d: "3B görünüm",
     demoSpeed: "Demo · hareket {n}× hızlandırılmış",
+    following: "Takip ediliyor · sürükle: etrafında dön",
+    stopFollowing: "Takibi bırak",
   },
   jobs: {
     eyebrow: "Talepler",
@@ -93,6 +95,7 @@ const tr = {
     reminded: "● şoför tekrar hatırlattı",
     waiting: (min: number) => `${min} dk bekliyor`,
     approve: "Onayla",
+    showOnMap: "Haritada gör",
     reasonPlaceholder: "Gerekçe (şoföre gösterilir)",
     reasonLabel: "Ret gerekçesi",
     decline: "Reddet",
@@ -207,6 +210,8 @@ const en: FleetDict = {
     view2d: "2D view",
     view3d: "3D view",
     demoSpeed: "Demo · movement sped up {n}×",
+    following: "Following · drag to orbit",
+    stopFollowing: "Stop following",
   },
   jobs: {
     eyebrow: "Requests",
@@ -219,6 +224,7 @@ const en: FleetDict = {
     reminded: "● driver sent a reminder",
     waiting: (min) => `waiting ${min} min`,
     approve: "Approve",
+    showOnMap: "Show on map",
     reasonPlaceholder: "Reason (shown to the driver)",
     reasonLabel: "Decline reason",
     decline: "Decline",

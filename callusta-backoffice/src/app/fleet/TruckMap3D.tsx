@@ -10,7 +10,7 @@ import type { MapText, TruckView } from "./FleetLive";
 const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 // Demo time-lapse: moving trucks drive at 80 km/h × SPEEDUP so motion is
 // visible. ponytail: simulated positions; replace with driver-app pings.
-const SPEEDUP = 20;
+const SPEEDUP = 5;
 const KMH = 80;
 // Opens low over the Gebze–Dilovası stretch so the tilt and buildings read as 3D.
 const START = { center: [29.47, 40.805] as [number, number], zoom: 11.6, pitch: 62, bearing: -24 };
@@ -59,11 +59,17 @@ function markerEl(t: TruckView) {
   return el;
 }
 
-export default function TruckMap3D({ trucks, focusId, text }: { trucks: TruckView[]; focusId: string | null; text: MapText }) {
+type Props = { trucks: TruckView[]; focusId: string | null; onFocus: (id: string | null) => void; text: MapText };
+
+export default function TruckMap3D({ trucks, focusId, onFocus, text }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markers = useRef(new Map<string, maplibregl.Marker>());
   const [is3d, setIs3d] = useState(true);
+  // Truck the camera is locked on (read every animation frame, so a ref).
+  const followRef = useRef<string | null>(null);
+  const onFocusRef = useRef(onFocus);
+  useEffect(() => { onFocusRef.current = onFocus; }, [onFocus]);
 
   useEffect(() => {
     const map = new maplibregl.Map({
@@ -99,6 +105,8 @@ export default function TruckMap3D({ trucks, focusId, text }: { trucks: TruckVie
         .setPopup(new maplibregl.Popup({ offset: 18, closeButton: false }).setDOMContent(popupFor(t, text)))
         .addTo(map);
       markers.current.set(t.id, m);
+      // Clicking a truck on the map selects it too (same as the list).
+      m.getElement().addEventListener("click", () => onFocusRef.current(t.id));
       if (t.route && t.progress != null && !t.stale && !t.job) {
         pos.set(t.id, { progress: t.progress, dir: t.dir ?? 1 });
         heading.set(t.id, pointAt(t.route, t.progress).bearing + (t.dir === -1 ? 180 : 0));
@@ -110,6 +118,27 @@ export default function TruckMap3D({ trucks, focusId, text }: { trucks: TruckVie
     const aimAll = () => heading.forEach((_, id) => aim(id));
     aimAll();
     map.on("rotate", aimAll);
+    // While following, the truck is the pivot: a drag orbits the camera
+    // around it (left/right turns, up/down tilts) instead of panning away.
+    const canvas = map.getCanvasContainer();
+    let orbit: { x: number; y: number; bearing: number; pitch: number } | null = null;
+    const orbitStart = (e: PointerEvent) => {
+      if (!followRef.current || e.button !== 0 || !e.isPrimary) return;
+      orbit = { x: e.clientX, y: e.clientY, bearing: map.getBearing(), pitch: map.getPitch() };
+      canvas.setPointerCapture(e.pointerId);
+    };
+    const orbitMove = (e: PointerEvent) => {
+      if (!orbit || !followRef.current) return;
+      map.jumpTo({
+        bearing: orbit.bearing - (e.clientX - orbit.x) * 0.4,
+        pitch: Math.min(75, Math.max(0, orbit.pitch - (e.clientY - orbit.y) * 0.25)),
+      });
+    };
+    const orbitEnd = () => { orbit = null; };
+    canvas.addEventListener("pointerdown", orbitStart);
+    canvas.addEventListener("pointermove", orbitMove);
+    canvas.addEventListener("pointerup", orbitEnd);
+    canvas.addEventListener("pointercancel", orbitEnd);
 
     // Animate moving trucks along their road; off under reduced motion.
     let raf = 0;
@@ -130,6 +159,8 @@ export default function TruckMap3D({ trucks, focusId, text }: { trucks: TruckVie
         markers.current.get(id)!.setLngLat([p.lng, p.lat]);
         heading.set(id, p.bearing + (s.dir === -1 ? 180 : 0));
         aim(id);
+        // Keep the followed truck centred; skip while a flyTo/zoom animation runs.
+        if (followRef.current === id && !map.isMoving()) map.setCenter([p.lng, p.lat]);
       }
       raf = requestAnimationFrame(tick);
     };
@@ -146,14 +177,21 @@ export default function TruckMap3D({ trucks, focusId, text }: { trucks: TruckVie
   }, [trucks, text]);
 
   useEffect(() => {
+    followRef.current = focusId;
+    markers.current.forEach((mk, id) => mk.getElement().classList.toggle("truck-pin--followed", id === focusId));
     const m = focusId ? markers.current.get(focusId) : null;
     const map = mapRef.current;
-    if (!m || !map) return;
+    if (!map) return;
+    // Panning would fight the follow; the orbit handler takes the drag instead.
+    if (focusId) { map.dragPan.disable(); map.dragRotate.disable(); }
+    else { map.dragPan.enable(); map.dragRotate.enable(); }
+    if (!m) return;
     map.flyTo({ center: m.getLngLat(), zoom: 15.5, pitch: 65, bearing: map.getBearing() + 25, duration: 1600 });
     if (!m.getPopup()?.isOpen()) m.togglePopup();
   }, [focusId]);
 
   function showAll() {
+    onFocus(null);
     const map = mapRef.current;
     if (!map || !trucks.length) return;
     const b = new maplibregl.LngLatBounds();
@@ -182,6 +220,16 @@ export default function TruckMap3D({ trucks, focusId, text }: { trucks: TruckVie
         </button>
         </span>
         <span className="rounded-md bg-ink/80 px-2 py-1 text-[11px] font-medium text-white">{text.demoSpeed.replace("{n}", String(SPEEDUP))}</span>
+        {focusId && (
+          <span className="pointer-events-auto flex items-center gap-2 rounded-lg bg-white/95 py-1 pr-1 pl-2.5 text-xs shadow-md ring-1 ring-black/5" aria-live="polite">
+            <span className="size-2 animate-pulse rounded-full bg-accent" aria-hidden />
+            <span className="font-semibold">{text.following}</span>
+            <span className="font-mono font-bold">{trucks.find((t) => t.id === focusId)?.plate}</span>
+            <button type="button" onClick={() => onFocus(null)} className="rounded-md bg-ink px-2 py-1 font-bold text-white transition hover:bg-ink/85">
+              {text.stopFollowing}
+            </button>
+          </span>
+        )}
       </div>
     </div>
   );

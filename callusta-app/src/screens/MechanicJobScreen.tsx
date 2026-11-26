@@ -1,5 +1,6 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
+import { marketPrice } from '../lib/priceStats';
 import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { RootStackParamList } from '../navigation/types';
 import { Screen, Card, PrimaryButton, OutlineButton } from '../components/ui';
@@ -114,7 +115,15 @@ export default function MechanicJobScreen({ navigation }: Props) {
   // range instead. Computed from the job as claimed/previewed, not
   // re-derived per render, since it shouldn't change mid-flow.
   const isRemoteEstimate = job?.request_type === 'tow_and_repair' && job?.released_to_towing_companies === true;
+  const market = marketPrice(job?.category ?? null, job?.subcategory);
   const isFallbackTow = job?.request_type === 'tow_only' && job?.released_to_towing_mechanics === true;
+
+  // Claiming is binding for the driver — ask once before it lands.
+  const confirmClaim = (go: () => void) =>
+    Alert.alert(t('mechanicJob.confirmClaimTitle'), t('mechanicJob.confirmClaimBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('mechanicJob.confirmClaimYes'), onPress: go },
+    ]);
 
   const sendRange = async () => {
     const previewId = getPreviewJobId();
@@ -374,7 +383,7 @@ export default function MechanicJobScreen({ navigation }: Props) {
             </View>
             <PrimaryButton
               label={claiming ? '…' : t('mechanicJob.sendTowPrice')}
-              onPress={sendTowQuote}
+              onPress={() => confirmClaim(sendTowQuote)}
               disabled={claiming || !towPrice}
             />
           </View>
@@ -403,6 +412,14 @@ export default function MechanicJobScreen({ navigation }: Props) {
                 <Text style={styles.muted}>{job.handoff_notes}</Text>
               </View>
             )}
+            {market && (
+              <View style={styles.marketBox}>
+                <Text style={styles.handoffNotesLabel}>{t('mechanicJob.marketTitle')}</Text>
+                <Text style={styles.marketLine}>{t('mechanicJob.marketLine', { n: market.n, low: formatTRY(market.low), high: formatTRY(market.high), median: formatTRY(market.median) })}</Text>
+                <Text style={styles.muted}>{t('mechanicJob.marketNote')}</Text>
+                <OutlineButton label={t('mechanicJob.marketUse')} onPress={() => { setRangeMin(String(market.low)); setRangeMax(String(market.high)); }} />
+              </View>
+            )}
             <View style={[styles.fieldsRow, isRTL && styles.rowReverse]}>
               <View style={styles.field}>
                 <Text style={styles.fieldPrefix}>₺</Text>
@@ -424,7 +441,7 @@ export default function MechanicJobScreen({ navigation }: Props) {
             />
             <PrimaryButton
               label={claiming ? '…' : t('mechanicJob.sendRange')}
-              onPress={sendRange}
+              onPress={() => confirmClaim(sendRange)}
               disabled={claiming || !rangeMin || !rangeMax || !rangeComment.trim()}
             />
           </View>
@@ -573,4 +590,6 @@ const styles = StyleSheet.create({
   fieldValue: { color: colors.ink, fontWeight: '600' },
   fieldInput: { flex: 1, color: colors.ink, fontWeight: '600', fontSize: 15 },
   commentInput: { minHeight: 60, borderWidth: 2, borderColor: colors.panelLine, borderRadius: radii.md, backgroundColor: '#fff', padding: 12, color: colors.ink, fontSize: 13, textAlignVertical: 'top' },
+  marketBox: { gap: 6, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.panelLine, backgroundColor: colors.panel },
+  marketLine: { fontWeight: '700', fontSize: 15, color: colors.ink },
 });

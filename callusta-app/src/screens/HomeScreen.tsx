@@ -16,7 +16,9 @@ import { issueCategoryIds, subissueIdsByCategory, IssueCategoryId } from '../dat
 import { jobsRepository } from '../data/jobsRepository';
 import { notify } from '../components/Toast';
 import { useI18n } from '../i18n';
+import { promptOpenSettings } from '../lib/permissions';
 import { IntakeAssistant } from '../components/IntakeAssistant';
+import { AssistantFab } from '../components/AssistantFab';
 import { agentsEnabled, mergeDraft, type IntakeDraft } from '../lib/agentsClient';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
@@ -95,6 +97,7 @@ export default function HomeScreen({ navigation }: Props) {
   const [submitting, setSubmitting] = useState(false);
   // Last applied Yol Asistanı draft — its Turkish summary + flags go to the usta.
   const [agentDraft, setAgentDraft] = useState<IntakeDraft | null>(null);
+  const [botOpen, setBotOpen] = useState(false);
   const applyDraft = (d: IntakeDraft) => {
     const m = mergeDraft({ description, selected, subissue, blockingTraffic, mobility, requestType }, d);
     setDescription(m.description);
@@ -105,6 +108,7 @@ export default function HomeScreen({ navigation }: Props) {
     setRequestType(m.requestType);
     setDetailsOpen(true);
     setAgentDraft(d);
+    setBotOpen(false);
   };
   const { height } = useWindowDimensions();
   const [stageHeight, setStageHeight] = useState(height);
@@ -137,7 +141,11 @@ export default function HomeScreen({ navigation }: Props) {
     if (op !== gpsOp.current) return;
     setLocating(false);
     setGpsDenied(!fix);
-    if (!fix) return;
+    if (!fix) {
+      const p = await Location.getForegroundPermissionsAsync();
+      if (!p.granted) promptOpenSettings(t);
+      return;
+    }
     mapRef.current?.animateToRegion({ ...fix.coord, latitudeDelta: 0.01, longitudeDelta: 0.01 });
     await placePin(fix.coord, 'gps', fix.accuracyM, fix.timestamp);
   };
@@ -175,7 +183,7 @@ export default function HomeScreen({ navigation }: Props) {
 
   const pickPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
+    if (!perm.granted) { if (!perm.canAskAgain) promptOpenSettings(t); return; }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
     if (!result.canceled && result.assets[0]) {
       setPhotoUri(result.assets[0].uri);
@@ -185,7 +193,7 @@ export default function HomeScreen({ navigation }: Props) {
 
   const pickVideo = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
+    if (!perm.granted) { if (!perm.canAskAgain) promptOpenSettings(t); return; }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], quality: 0.6 });
     if (!result.canceled && result.assets[0]) {
       setVideoUri(result.assets[0].uri);
@@ -280,6 +288,11 @@ export default function HomeScreen({ navigation }: Props) {
           </Pressable>
           <LangButton />
         </View>
+        {agentsEnabled() && (
+          <AssistantFab role="driver" initialY={sheetTop - 92} open={botOpen} onOpenChange={setBotOpen} title={t('agent.title')}>
+            <IntakeAssistant onApply={applyDraft} />
+          </AssistantFab>
+        )}
         <View style={[styles.sheet, { top: sheetTop }]}>
           <View style={styles.grab} />
           <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
@@ -380,8 +393,6 @@ export default function HomeScreen({ navigation }: Props) {
                 )}
               </>
             )}
-
-            {agentsEnabled() && <IntakeAssistant onApply={applyDraft} />}
 
             <Pressable style={styles.detailsToggle} accessibilityRole="button" accessibilityState={{ expanded: detailsOpen }} onPress={() => setDetailsOpen((o) => !o)}>
               <Text style={styles.link}>{detailsOpen ? t('home.hideDetailsLink') : t('home.addDetailsLink')}</Text>
