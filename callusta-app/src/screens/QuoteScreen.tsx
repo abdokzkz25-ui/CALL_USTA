@@ -13,6 +13,7 @@ import { CancelSheet } from '../components/CancelSheet';
 import { notify } from '../components/Toast';
 import { useI18n } from '../i18n';
 import { formatTRY } from '../lib/money';
+import { isWorkStage } from '../lib/jobFlow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Quote'>;
 
@@ -64,6 +65,10 @@ export default function QuoteScreen({ navigation }: Props) {
       if (!stopped && (job?.status === 'fleet_approval_pending' || job?.status === 'tow_pending_fleet_approval')) {
         navigatedRef.current = true;
         navigation.navigate('FleetApproval');
+      } else if (!stopped && job && isWorkStage(job.status)) {
+        // Already accepted (e.g. the fleet manager decided between two polls).
+        navigatedRef.current = true;
+        navigation.navigate('Tracking');
       }
     };
     poll();
