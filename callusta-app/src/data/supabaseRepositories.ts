@@ -190,12 +190,9 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
       if (!id || !text.trim()) return;
       ok(await sb.from('chat_messages').insert({ job_id: id, sender_id: uid(), text: text.trim() }));
     },
-    // Payments stay mocked: `payments` has read-only RLS for participants and no payment provider is wired.
-    async pay(methodId) {
-      paymentState.method = methodId;
-    },
-    async verifyComcheckCode(code) {
-      return { verified: code.trim().length >= 4 };
+    // Cash or fleet bill (ADR-004): nothing to charge, and `payments` is read-only for participants.
+    async pay(method) {
+      paymentState.method = method;
     },
     async cancelJob(reasonKey) {
       await patchActive({ status: 'cancelled', cancel_reason: reasonKey, cancelled_by: 'driver' });

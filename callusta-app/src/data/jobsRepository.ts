@@ -8,7 +8,7 @@
 // Payments stay mocked exactly as before (no charge/payout exists).
 
 import { IssueCategoryId } from './issues';
-import { currentRequest, resetCurrentRequest, driverCoord, paymentState, Coord, LineItem, ChatMessage, handoffTravelFee, diagnosticHandoffRate } from './fixtures';
+import { currentRequest, resetCurrentRequest, driverCoord, paymentState, Coord, LineItem, ChatMessage, handoffTravelFee, diagnosticHandoffRate, PaymentMethod } from './fixtures';
 import { haversineKm } from '../lib/geo';
 import { getCurrentRole, getProfile, requireUserId } from '../lib/demoAuth';
 import { supabase } from '../lib/supabase';
@@ -391,10 +391,8 @@ export interface JobsRepository {
   declineQuote(reasonKey: string | null): Promise<void>;
   getChatMessages(): Promise<ChatMessage[]>;
   sendChatMessage(text: string): Promise<void>;
-  /** `methodId` is one of fixtures.ts's paymentMethodIds ('card' | 'comcheck' | 'fleet'). */
-  pay(methodId: string): Promise<void>;
-  /** ComCheck/EFS path (SAD ADR-6) — still mocked by design, not a real Comdata/EFS call. */
-  verifyComcheckCode(code: string): Promise<{ verified: boolean }>;
+  /** Records how the job is settled (cash or fleet bill). No money moves through the app. */
+  pay(method: PaymentMethod): Promise<void>;
   cancelJob(reasonKey: string | null): Promise<void>;
   /** Closes a real gap flagged in docs/callusta-technical-blueprint.md §3.1 —
    * `reviews` had RLS but nothing wrote to it. Clears the active job after,
@@ -571,13 +569,8 @@ class DemoJobsRepository implements JobsRepository {
     db.chat_messages.push({ id: newId('msg'), job_id: activeJobId, sender_id: requireUserId(), text: text.trim(), created_at: nowIso() });
   }
 
-  async pay(methodId: string) {
-    // Mocked by design — no charge/payout implementation exists.
-    paymentState.method = methodId;
-  }
-
-  async verifyComcheckCode(code: string) {
-    return { verified: code.trim().length >= 4 };
+  async pay(method: PaymentMethod) {
+    paymentState.method = method;
   }
 
   async cancelJob(reasonKey: string | null) {

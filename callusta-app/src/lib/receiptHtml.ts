@@ -16,8 +16,7 @@ export function buildReceiptHtml(
   lang: LanguageCode = 'tr'
 ) {
   const paidViaLabel: Record<string, string> = {
-    card: t('payment.securedByStripe'),
-    comcheck: t('payment.comcheckLabel'),
+    cash: t('repairHistory.methodCash'),
     fleet: t('payment.fleetNoteNamed', { fleet: driverAccount.fleetName || t('common.yourFleetLower') }),
   };
 
@@ -52,7 +51,7 @@ export function buildReceiptHtml(
         ${rows}
         <tr class="total"><td>${t('invoice.totalPaid')}</td><td style="text-align:right">${formatTRY(activeQuote.total)}</td></tr>
       </table>
-      <div class="footer">${paidViaLabel[paymentState.method] ?? paidViaLabel.card} · ${t('invoice.signedOnCompletion')} · Usta Çağır</div>
+      <div class="footer">${paidViaLabel[paymentState.method] ?? paidViaLabel.cash} · ${t('invoice.signedOnCompletion')} · Usta Çağır</div>
     </body>
   </html>`;
 }

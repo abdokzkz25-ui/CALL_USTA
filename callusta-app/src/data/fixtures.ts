@@ -187,15 +187,11 @@ export const chatMessages: ChatMessage[] = [
   { from: 'me', text: 'Anlaşıldı, görüşürüz!' },
 ];
 
-// Which rail actually settled this job — set on Payment, read back on
-// Invoice/the PDF receipt so what's shown as "paid via" matches what the
-// driver picked instead of always saying Stripe (workflow blueprint §4:
-// all three payment paths converge into one Generate Invoice node).
-export const paymentState: { method: string } = { method: 'card' };
-
-// Display label/sub for each id lives in i18n (payment.cardLabel etc.) —
-// this is just the ordered list of ids.
-export const paymentMethodIds = ['card', 'comcheck', 'fleet'] as const;
+// How this job is settled, set on Payment and read back on Invoice and the PDF
+// receipt. ADR-004: cash to the usta at launch; a fleet job is billed to the
+// fleet. The app itself never moves money.
+export type PaymentMethod = 'cash' | 'fleet';
+export const paymentState: { method: PaymentMethod } = { method: 'cash' };
 
 // Employment type is captured at driver signup (AuthScreen) and read back
 // here on Payment — a company driver has no spending authority of their
@@ -218,14 +214,10 @@ export const towFeeDefault = 3500;
 // from the shop mechanic who picks it up) — a flat travel fee (reuses
 // ADR-10's existing concept, nothing new to define) plus a small
 // diagnostic-handoff percentage of the shop mechanic's own quoted total.
-// Real charging still waits on Stripe Connect like every other billing
+// Real charging waits on a payment provider like every other billing
 // amount in this project; these are the mocked figures for now.
 export const handoffTravelFee = 1000;
 export const diagnosticHandoffRate = 0.01;
-
-// Any 6-digit code is accepted in the demo — a real Comdata/EFS
-// verification call slots in behind the same jobsRepository interface later.
-export const comcheckCodeLength = 6;
 
 export const serviceCategories = ['Diesel', 'Tire', 'Brakes', 'Electrical', 'Engine', 'Transmission', 'Trailer', 'Reefer'];
 
@@ -235,9 +227,6 @@ export const serviceCategories = ['Diesel', 'Tire', 'Brakes', 'Electrical', 'Eng
 export const serviceRadiusOptions = [25, 50, 100, 150];
 export type MechanicAccount = { serviceRadiusKm: number; mobileCapable: boolean };
 export const mechanicAccount: MechanicAccount = { serviceRadiusKm: 50, mobileCapable: true };
-
-// Call Usta's take on each completed job — the rest is the mechanic's payout.
-export const platformFeeRate = 0.18;
 
 // `id` doubles as the i18n key under mechanicDashboard.earningJob.<id>.
 export type EarningRecord = { id: string; date: string; total: number };
@@ -253,11 +242,11 @@ export const mechanicEarnings: EarningRecord[] = [
 // mechanicEarnings reflects, shown back to the driver via the Repair
 // History screen (clock icon on Home). `id` doubles as the i18n key
 // under repairHistory.job.<id>.
-export type RepairHistoryRecord = { id: string; date: string; mechanicName: string; total: number; method: string; rating: number };
+export type RepairHistoryRecord = { id: string; date: string; mechanicName: string; total: number; method: PaymentMethod; rating: number };
 export const driverRepairHistory: RepairHistoryRecord[] = [
-  { id: 'h1', date: '20.10', mechanicName: mechanics[0].name, total: 6750, method: 'card', rating: 5 },
-  { id: 'h2', date: '18.10', mechanicName: mechanics[1].name, total: 8400, method: 'comcheck', rating: 4 },
+  { id: 'h1', date: '20.10', mechanicName: mechanics[0].name, total: 6750, method: 'cash', rating: 5 },
+  { id: 'h2', date: '18.10', mechanicName: mechanics[1].name, total: 8400, method: 'cash', rating: 4 },
   { id: 'h3', date: '15.10', mechanicName: mechanics[2].name, total: 10850, method: 'fleet', rating: 5 },
-  { id: 'h4', date: '12.10', mechanicName: mechanics[0].name, total: 5800, method: 'card', rating: 4 },
-  { id: 'h5', date: '09.10', mechanicName: mechanics[1].name, total: 7700, method: 'comcheck', rating: 5 },
+  { id: 'h4', date: '12.10', mechanicName: mechanics[0].name, total: 5800, method: 'cash', rating: 4 },
+  { id: 'h5', date: '09.10', mechanicName: mechanics[1].name, total: 7700, method: 'cash', rating: 5 },
 ];

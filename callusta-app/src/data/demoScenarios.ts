@@ -110,7 +110,7 @@ export function runScenario(s: Scenario): { route: keyof RootStackParamList; par
     const isFleet = s.email === FLEET;
     driverAccount.employmentType = isFleet ? 'company-driver' : 'owner-operator';
     driverAccount.fleetName = isFleet ? 'Yılmaz Lojistik' : '';
-    paymentState.method = isFleet ? 'fleet' : 'card';
+    paymentState.method = isFleet ? 'fleet' : 'cash';
   }
 
   if (s.job) {

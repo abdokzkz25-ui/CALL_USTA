@@ -5,7 +5,6 @@ import { RootStackParamList } from '../navigation/types';
 import { Screen, Card, PrimaryButton, OutlineButton, TopBar } from '../components/ui';
 import { Bolt, Pin, Check } from '../components/Icon';
 import { colors, radii } from '../theme';
-import { platformFeeRate } from '../data/fixtures';
 import { describeIssue } from '../data/issues';
 import { towingCompanyRepository, getPreviewJobId, JobRow } from '../data/jobsRepository';
 import { haversineKm, estimateEtaMin } from '../lib/geo';
@@ -132,9 +131,9 @@ export default function TowingJobScreen({ navigation }: Props) {
           <Card>
             <View style={[styles.line, isRTL && styles.rowReverse]}>
               <Text style={styles.lineText}>{t('towingJob.earned')}</Text>
-              <Text style={styles.lineTextBold}>{formatTRY(Math.round((total ?? 0) * (1 - platformFeeRate)))}</Text>
+              <Text style={styles.lineTextBold}>{formatTRY(total ?? 0)}</Text>
             </View>
-            <Text style={styles.muted}>{t('towingJob.feeNote', { pct: Math.round(platformFeeRate * 100) })}</Text>
+            <Text style={styles.muted}>{t(job?.fleet_id ? 'towingJob.fleetNote' : 'towingJob.cashNote')}</Text>
           </Card>
           <PrimaryButton label={t('towingJob.backToDashboard')} onPress={() => navigation.replace('TowingCompanyDashboard')} />
         </ScrollView>

@@ -5,7 +5,7 @@ import { RootStackParamList } from '../navigation/types';
 import { Screen, Card, LangButton } from '../components/ui';
 import { Star, Gear, Bolt } from '../components/Icon';
 import { colors } from '../theme';
-import { mechanicEarnings, platformFeeRate } from '../data/fixtures';
+import { mechanicEarnings } from '../data/fixtures';
 import { mechanicRepository, setPreviewJobId, switchActiveJobTo, JobRow, OpenPoolJob } from '../data/jobsRepository';
 import { describeIssue } from '../data/issues';
 import { getProfile } from '../lib/demoAuth';
@@ -251,7 +251,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
                 <Text style={styles.muted}>{e.date}</Text>
               </View>
               <View style={{ alignItems: isRTL ? 'flex-start' : 'flex-end' }}>
-                <Text style={styles.payNet}>+{formatTRY(Math.round(e.total * (1 - platformFeeRate)))}</Text>
+                <Text style={styles.payNet}>+{formatTRY(e.total)}</Text>
               </View>
             </View>
           ))}

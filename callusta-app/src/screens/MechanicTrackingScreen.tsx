@@ -5,7 +5,6 @@ import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, Card, PrimaryButton } from '../components/ui';
 import { Check } from '../components/Icon';
 import { colors } from '../theme';
-import { platformFeeRate } from '../data/fixtures';
 import { mechanicRepository, JobRow } from '../data/jobsRepository';
 import { describeIssue } from '../data/issues';
 import { useI18n } from '../i18n';
@@ -98,8 +97,8 @@ export default function MechanicTrackingScreen({ navigation }: Props) {
           <Text style={styles.muted}>{t('mechanicTracking.invoiceSent', { amount: formatTRY(total ?? 0) })}</Text>
           <Card>
             <View style={[styles.line, isRTL && styles.rowReverse]}><Text style={styles.lineText}>{t('mechanicTracking.job')}</Text><Text style={styles.lineText}>{issue.summary}</Text></View>
-            <View style={[styles.line, isRTL && styles.rowReverse]}><Text style={styles.lineText}>{t('mechanicTracking.earned')}</Text><Text style={styles.lineTextBold}>{formatTRY(Math.round((total ?? 0) * (1 - platformFeeRate)))}</Text></View>
-            <Text style={styles.muted}>{t('mechanicTracking.feeNote', { pct: Math.round(platformFeeRate * 100) })}</Text>
+            <View style={[styles.line, isRTL && styles.rowReverse]}><Text style={styles.lineText}>{t('mechanicTracking.earned')}</Text><Text style={styles.lineTextBold}>{formatTRY(total ?? 0)}</Text></View>
+            <Text style={styles.muted}>{t(job?.fleet_id ? 'mechanicTracking.fleetNote' : 'mechanicTracking.cashNote')}</Text>
           </Card>
           <PrimaryButton label={t('mechanicTracking.backToDashboard')} onPress={() => navigation.replace('MechanicDashboard')} />
         </ScrollView>
