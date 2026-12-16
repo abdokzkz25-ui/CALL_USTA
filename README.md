@@ -53,8 +53,15 @@ key on the server.
 | App logic | `cd callusta-app && npm test` |
 | Web and AI logic | `cd callusta-backoffice && npm test` |
 | Database rules | `cd callusta-backoffice && supabase test db` (needs Docker) |
+| Whole system | `cd e2e && npm ci && npx playwright install chromium && npm test` |
 
-CI runs all three on every pull request, plus lint, type checks, the production
+The whole-system test builds the real app and website and runs them against one
+database with the real migrations. A driver, an usta, a towing company and a
+fleet manager each use their own browser. The map, the AI provider and the login
+server are stand-ins, so it needs no keys and no internet after the install.
+It does not cover a real phone, push notifications, photo upload or Google login.
+
+CI runs all four on every pull request, plus lint, type checks, the production
 build, `npm audit` and a secret scan.
 
 ## Not built yet

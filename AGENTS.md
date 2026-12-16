@@ -12,6 +12,7 @@ done, and the driver pays in cash or the fleet is billed.
 | `callusta-backoffice/` | Landing page, fleet dashboard and the AI/push API (Next.js 16) |
 | `callusta-backoffice/supabase/migrations/` | Database schema, access rules and job RPCs |
 | `callusta-backoffice/supabase/tests/database/` | pgTAP tests for those rules |
+| `e2e/` | Whole-system test: both apps against one database |
 | `.claude/agents/` | Roles: researcher, coder, tester, reviewer, integrator |
 | `docs/agents/PROTOCOL.md` | How the roles hand work to each other |
 | `docs/superpowers/specs/`, `docs/superpowers/plans/` | Specs and the plans made from them |
@@ -45,4 +46,5 @@ than most training data.
 cd callusta-app        && npm run typecheck && npm test
 cd callusta-backoffice && npm run lint && npm run typecheck && npm test && NEXT_PUBLIC_DEMO=1 npm run build
 cd callusta-backoffice && supabase start && supabase db reset && supabase test db   # needs Docker
+cd e2e                 && npm test   # about 2 minutes; screenshots of failures in e2e/.build/failures
 ```
