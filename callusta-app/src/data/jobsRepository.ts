@@ -263,9 +263,12 @@ export function getPreviewJobId() {
   return previewJobId;
 }
 
-/** Reads a job and lets the simulated counterparty take its turn first. */
+/** Reads a job and lets the simulated counterparty take its turn first.
+ * Returns a copy, like a database read: demoDb changes rows in place, and
+ * React skips a re-render when setState gets the same object again. */
 function fetchJob(jobId: string): JobRow | null {
-  return simulateCounterparty(findJob(jobId), getCurrentRole());
+  const job = simulateCounterparty(findJob(jobId), getCurrentRole());
+  return job && { ...job };
 }
 
 /** Demo mode has no media storage — the local device URI picked on Home

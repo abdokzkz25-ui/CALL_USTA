@@ -284,7 +284,9 @@ for (const [category, subcategory, description, blocking] of [
 
 // Jobs a demo scenario wants frozen in one state (overdue fleet approval,
 // nobody accepting, …) — simulateCounterparty() leaves these alone.
-export const simPausedJobIds = new Set<string>(db.jobs.filter((j) => j.status === 'requested').map((j) => j.id));
+// Seeded open jobs are not listed here: once an usta claims one, the simulated
+// driver has to answer, or the flow stops at "waiting for the driver".
+export const simPausedJobIds = new Set<string>();
 
 export function findJob(id: string) {
   return db.jobs.find((j) => j.id === id) ?? null;
