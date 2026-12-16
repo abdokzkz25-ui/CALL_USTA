@@ -250,6 +250,14 @@ function advanceLinkedJobsAfterCompletion(jobId: string): void {
   }
 }
 
+/** Work (repair or transport) starts only once the price is accepted — same rule as migration 0032. */
+function startWork(): void {
+  if (!activeJobId) return;
+  if (!updateJob(activeJobId, { status: 'repairing' }, (j) => j.status === 'accepted' || j.status === 'repairing')) {
+    throw new Error('The price has not been accepted yet');
+  }
+}
+
 // A mechanic tapping an open-pool card on MechanicDashboard is only
 // *previewing* a job — claiming (and becoming activeJobId) happens when
 // they actually tap Accept on MechanicJob, same two-step shape the
@@ -865,12 +873,12 @@ class DemoMechanicRepository implements MechanicRepository {
   }
 
   async advanceToRepairing() {
-    if (activeJobId) updateJob(activeJobId, { status: 'repairing' });
+    startWork();
   }
 
   async completeJob() {
     if (!activeJobId) return;
-    updateJob(activeJobId, { status: 'completed' });
+    if (!updateJob(activeJobId, { status: 'completed' }, (j) => j.status === 'repairing')) throw new Error('Job is not in progress');
     advanceLinkedJobsAfterCompletion(activeJobId);
     activeJobId = null;
   }
@@ -963,12 +971,12 @@ class DemoTowingCompanyRepository implements TowingCompanyRepository {
 
   /** §20's tow-job status walk reuses 'repairing' to mean "in transport". */
   async advanceToTransporting() {
-    if (activeJobId) updateJob(activeJobId, { status: 'repairing' });
+    startWork();
   }
 
   async completeJob() {
     if (!activeJobId) return;
-    updateJob(activeJobId, { status: 'completed' });
+    if (!updateJob(activeJobId, { status: 'completed' }, (j) => j.status === 'repairing')) throw new Error('Job is not in progress');
     advanceLinkedJobsAfterCompletion(activeJobId);
     activeJobId = null;
   }

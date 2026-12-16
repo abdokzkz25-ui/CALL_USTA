@@ -80,6 +80,12 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
   const requireRow = (r: { data: unknown[] | null; error: { message: string } | null }, msg: string) => {
     if (ok(r).length === 0) throw new Error(msg);
   };
+  /** Work starts only once the price is accepted (0032 enforces it too). A retry while already repairing is fine. */
+  const startWork = async () => {
+    if (!(await patchActive({ status: 'repairing' }, { status: ['accepted', 'repairing'] }))) {
+      throw new Error('The price has not been accepted yet');
+    }
+  };
   const finishJob = async () => {
     const job = await activeJob();
     if (!job) return;
@@ -275,9 +281,7 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
       await rpcOrThrow('submit_quote', { p_job_id: id, p_line_items: q.lineItems, p_total: q.total });
     },
     getSubmittedQuoteTotal: quoteTotal,
-    async advanceToRepairing() {
-      await patchActive({ status: 'repairing' });
-    },
+    advanceToRepairing: startWork,
     completeJob: finishJob,
   };
 
@@ -291,9 +295,7 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
     claimAndQuoteJob: (jobId, lineItems, total) => claim(jobId, 'tow', quoteArgs(lineItems, total)),
     getJob: activeJob,
     getSubmittedQuoteTotal: quoteTotal,
-    async advanceToTransporting() {
-      await patchActive({ status: 'repairing' }); // §20: tow jobs reuse 'repairing' for "in transport"
-    },
+    advanceToTransporting: startWork, // §20: tow jobs reuse 'repairing' for "in transport"
     completeJob: finishJob,
   };
 

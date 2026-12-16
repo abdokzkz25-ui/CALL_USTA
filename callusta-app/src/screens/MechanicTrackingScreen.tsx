@@ -1,6 +1,6 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, Card, PrimaryButton } from '../components/ui';
 import { Check } from '../components/Icon';
@@ -10,8 +10,11 @@ import { mechanicRepository, JobRow } from '../data/jobsRepository';
 import { describeIssue } from '../data/issues';
 import { useI18n } from '../i18n';
 import { formatTRY } from '../lib/money';
+import { isAwaitingPriceDecision } from '../lib/jobFlow';
+import { notify } from '../components/Toast';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MechanicTracking'>;
+const POLL_MS = 2500;
 
 export default function MechanicTrackingScreen({ navigation }: Props) {
   const { t, tList, isRTL } = useI18n();
@@ -23,11 +26,38 @@ export default function MechanicTrackingScreen({ navigation }: Props) {
   const nextActionLabel = tList('mechanicTracking.nextActions');
   const done = stepIndex === steps.length - 1;
 
+  // Polls so the screen notices the driver's (or fleet manager's) decision.
+  // getJob() returns null once completeJob() clears the active job; the last
+  // row stays cached for the completion summary.
   useEffect(() => {
-    // Cache both before completeJob() clears the active job id below.
-    mechanicRepository.getJob().then(setJob);
-    mechanicRepository.getSubmittedQuoteTotal().then(setTotal);
-  }, []);
+    if (done) return;
+    let stopped = false;
+    const poll = async () => {
+      const j = await mechanicRepository.getJob().catch(() => null);
+      if (stopped || !j) return;
+      setJob(j);
+      if (j.status === 'cancelled') {
+        stopped = true;
+        clearInterval(id);
+        Alert.alert(t('mechanicJob.declinedTitle'), j.fleet_decision_reason || (j.request_type === 'repair' ? undefined : t('mechanicJob.towPriceDeclined')));
+        navigation.navigate('MechanicDashboard');
+      } else if (j.status === 'repairing') {
+        setStepIndex((s) => Math.max(s, 2)); // reopened mid-repair
+      } else if (j.repair_location) {
+        setStepIndex((s) => Math.max(s, 1)); // quoted on site: already arrived
+      }
+    };
+    const id = setInterval(poll, POLL_MS);
+    poll();
+    mechanicRepository.getSubmittedQuoteTotal().then((v) => !stopped && setTotal(v));
+    return () => {
+      stopped = true;
+      clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+
+  const waiting = !!job && isAwaitingPriceDecision(job.status);
 
   const issue = job
     ? describeIssue(t, job.category, job.subcategory, job.description ?? '')
@@ -50,6 +80,8 @@ export default function MechanicTrackingScreen({ navigation }: Props) {
         await mechanicRepository.completeJob();
       }
       setStepIndex(next);
+    } catch {
+      notify(t('auth.genericError'));
     } finally {
       setAdvancing(false);
     }
@@ -83,6 +115,16 @@ export default function MechanicTrackingScreen({ navigation }: Props) {
           <Text style={styles.lineTextBold}>{issue.summary}</Text>
         </Card>
 
+        {waiting && (
+          <Card>
+            <View style={[styles.line, isRTL && styles.rowReverse]}>
+              <Text style={styles.lineTextBold}>{t('mechanicJob.towAwaitingTitle')}</Text>
+              <ActivityIndicator color={colors.accentDark} />
+            </View>
+            {total != null && <Text style={styles.lineText}>{formatTRY(total)}</Text>}
+          </Card>
+        )}
+
         <View style={styles.stepper}>
           {steps.map((label, i) => (
             <View key={label} style={[styles.step, isRTL && styles.rowReverse]}>
@@ -93,7 +135,7 @@ export default function MechanicTrackingScreen({ navigation }: Props) {
         </View>
 
         <View style={{ flex: 1 }} />
-        <PrimaryButton label={advancing ? '…' : nextActionLabel[stepIndex]} onPress={advance} disabled={advancing} />
+        <PrimaryButton label={advancing ? '…' : nextActionLabel[stepIndex]} onPress={advance} disabled={advancing || !job || waiting} />
       </ScrollView>
     </Screen>
   );
