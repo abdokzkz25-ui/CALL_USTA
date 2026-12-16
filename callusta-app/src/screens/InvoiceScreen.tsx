@@ -1,6 +1,6 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { RootStackParamList } from '../navigation/types';
@@ -14,6 +14,7 @@ import { describeIssue } from '../data/issues';
 import { buildReceiptHtml } from '../lib/receiptHtml';
 import { useI18n, localeFor } from '../i18n';
 import { formatTRY } from '../lib/money';
+import { notify } from '../components/Toast';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Invoice'>;
 
@@ -21,6 +22,7 @@ export default function InvoiceScreen({ navigation }: Props) {
   const { t, isRTL, lang } = useI18n();
   const [quote, setQuote] = useState<QuoteView | null>(null);
   const [rating, setRating] = useState(4);
+  const [note, setNote] = useState('');
   const [favorite, setFavorite] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -32,10 +34,10 @@ export default function InvoiceScreen({ navigation }: Props) {
   const issue = quote ? describeIssue(t, quote.categoryId, quote.subissueId, quote.description) : null;
 
   const downloadReceipt = async () => {
-    if (!issue) return;
+    if (!issue || !quote) return;
     setGenerating(true);
     try {
-      const { uri } = await Print.printToFileAsync({ html: buildReceiptHtml(t, issue.summary, isRTL, lang), base64: false });
+      const { uri } = await Print.printToFileAsync({ html: buildReceiptHtml(t, quote, issue.summary, isRTL, lang), base64: false });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: t('invoice.receiptDialogTitle') });
       } else {
@@ -52,10 +54,10 @@ export default function InvoiceScreen({ navigation }: Props) {
     if (submitting) return;
     setSubmitting(true);
     try {
-      // `comment` stays null — the note field below is still cosmetic
-      // (no TextInput wired to it), same as before this pass.
-      await jobsRepository.submitReview(rating, null);
+      await jobsRepository.submitReview(rating, note.trim() || null);
       navigation.navigate('Home');
+    } catch {
+      notify(t('auth.genericError'));
     } finally {
       setSubmitting(false);
     }
@@ -138,9 +140,15 @@ export default function InvoiceScreen({ navigation }: Props) {
               </Pressable>
             ))}
           </View>
-          <View style={styles.noteField}>
-            <Text style={[styles.muted, { textAlign }]}>{t('invoice.leaveNote')}</Text>
-          </View>
+          <TextInput
+            style={[styles.noteField, { textAlign, color: colors.ink }]}
+            value={note}
+            onChangeText={setNote}
+            placeholder={t('invoice.leaveNote')}
+            placeholderTextColor={colors.muted}
+            maxLength={500}
+            multiline
+          />
           <Pressable style={[styles.favRow, isRTL && styles.rowReverse]} onPress={() => setFavorite((f) => !f)}>
             <View style={[styles.checkbox, favorite && styles.checkboxChecked]} />
             <Text style={styles.muted}>{t('invoice.favoriteMechanic')}</Text>
