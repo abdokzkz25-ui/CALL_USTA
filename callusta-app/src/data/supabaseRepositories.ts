@@ -257,6 +257,9 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
     claimRemoteEstimate: (jobId, range) => claim(jobId, 'remote_estimate', rangeArgs(range)),
     claimAndQuoteFallbackTow: (jobId, lineItems, total) => claim(jobId, 'fallback_tow', quoteArgs(lineItems, total)),
     getJob: activeJob,
+    async listMyJobs() {
+      return ok(await sb.from('jobs').select('*').eq('mechanic_id', uid()).not('status', 'in', '(completed,cancelled)').order('created_at', { ascending: false })).map(mapJob);
+    },
     async advanceToEnRoute() {
       await patchActive({ status: 'mechanic_en_route' });
     },

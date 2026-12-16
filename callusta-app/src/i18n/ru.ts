@@ -372,6 +372,8 @@ permTitle: 'Нужно разрешение',    permBody: 'Разрешите �
     radiusNote: 'Радиус {radius} км · {mobile}',
     mobileYes: 'Ремонт на выезде',
     mobileNo: 'Только мастерская',
+    ongoingJobs: 'Текущие работы',
+    continueJob: 'Продолжить',
     openRequests: 'Открытые заявки',
     goAvailableNote: 'Выйдите на линию, чтобы видеть заявки поблизости.',
     noneNote: 'Открытых заявок нет — проверяем каждые несколько секунд.',

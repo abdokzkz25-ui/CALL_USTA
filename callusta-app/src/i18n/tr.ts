@@ -372,6 +372,8 @@ permTitle: 'İzin gerekli',    permBody: 'Ayarlardan erişime izin verin (Expo G
     radiusNote: '{radius} km yarıçap · {mobile}',
     mobileYes: 'Yerinde tamir yapar',
     mobileNo: 'Sadece atölye',
+    ongoingJobs: 'Devam eden işler',
+    continueJob: 'Devam et',
     openRequests: 'Açık talepler',
     goAvailableNote: 'Yakındaki iş taleplerini görmek için müsait olun.',
     noneNote: 'Şu anda açık talep yok — birkaç saniyede bir kontrol ediliyor.',

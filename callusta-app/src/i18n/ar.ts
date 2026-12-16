@@ -372,6 +372,8 @@ permTitle: 'الإذن مطلوب',    permBody: 'اسمح بالوصول من �
     radiusNote: 'نطاق {radius} كم · {mobile}',
     mobileYes: 'يصلح في الموقع',
     mobileNo: 'الورشة فقط',
+    ongoingJobs: 'الأعمال الجارية',
+    continueJob: 'متابعة',
     openRequests: 'الطلبات المفتوحة',
     goAvailableNote: 'كن متاحًا لترى طلبات العمل القريبة.',
     noneNote: 'لا طلبات مفتوحة الآن — يتم الفحص كل بضع ثوانٍ.',

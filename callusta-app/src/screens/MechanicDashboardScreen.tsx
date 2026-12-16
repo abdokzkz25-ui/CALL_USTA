@@ -6,7 +6,7 @@ import { Screen, Card, LangButton } from '../components/ui';
 import { Star, Gear, Bolt } from '../components/Icon';
 import { colors } from '../theme';
 import { mechanicEarnings, platformFeeRate } from '../data/fixtures';
-import { mechanicRepository, setPreviewJobId, OpenPoolJob } from '../data/jobsRepository';
+import { mechanicRepository, setPreviewJobId, switchActiveJobTo, JobRow, OpenPoolJob } from '../data/jobsRepository';
 import { describeIssue } from '../data/issues';
 import { getProfile } from '../lib/demoAuth';
 import { db } from '../data/demoDb';
@@ -20,6 +20,7 @@ import { marketPrice } from '../lib/priceStats';
 import { useAssistantEnabled } from '../lib/assistantPref';
 import { agentsEnabled } from '../lib/agentsClient';
 import { formatTRY } from '../lib/money';
+import { pushRouteForJob } from '../lib/pushRoute';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MechanicDashboard'>;
 const POOL_POLL_MS = 4000;
@@ -33,6 +34,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
   const [radiusKm, setRadiusKm] = useState<number | null>(null);
   const [mobileCapable, setMobileCapable] = useState(true);
   const [openPool, setOpenPool] = useState<OpenPoolJob[]>([]);
+  const [myJobs, setMyJobs] = useState<JobRow[]>([]);
   const [myCoord, setMyCoord] = useState<Coord | null>(null);
   const [botOpen, setBotOpen] = useState(false);
   const botOn = useAssistantEnabled() && agentsEnabled();
@@ -104,6 +106,27 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [available, myCoord, radiusKm]);
 
+  // Own unfinished jobs show whether or not the usta is taking new ones.
+  useEffect(() => {
+    let stopped = false;
+    const poll = async () => {
+      const jobs = await mechanicRepository.listMyJobs().catch(() => null);
+      if (!stopped && jobs) setMyJobs(jobs);
+    };
+    poll();
+    const id = setInterval(poll, POOL_POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+    };
+  }, []);
+
+  const resumeJob = (job: JobRow) => {
+    switchActiveJobTo(job.id);
+    setPreviewJobId(job.id);
+    navigation.navigate(pushRouteForJob('mechanic', job.status));
+  };
+
   const toggleAvailable = async (value: boolean) => {
     setAvailable(value);
     await mechanicRepository.setAvailability(value);
@@ -159,6 +182,21 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
             thumbColor="#fff"
           />
         </Card>
+
+        {myJobs.length > 0 && (
+          <>
+            <Text style={styles.sectionTitle}>{t('mechanicDashboard.ongoingJobs')}</Text>
+            <Card>
+              {myJobs.map((job, i) => (
+                <Pressable key={job.id} style={[styles.poolRow, i > 0 && styles.poolRowBorder, isRTL && styles.rowReverse]} onPress={() => resumeJob(job)}>
+                  <Bolt size={18} />
+                  <Text style={[styles.payJob, { flex: 1 }]}>{describeIssue(t, job.category, job.subcategory, job.description ?? '').summary}</Text>
+                  <Text style={styles.mutedSmall}>{t('mechanicDashboard.continueJob')}</Text>
+                </Pressable>
+              ))}
+            </Card>
+          </>
+        )}
 
         <Text style={styles.sectionTitle}>{t('mechanicDashboard.openRequests')}</Text>
         {!available ? (

@@ -371,6 +371,8 @@ permTitle: 'Permission needed',    permBody: 'Allow access in Settings (Expo Go 
     radiusNote: '{radius} km radius · {mobile}',
     mobileYes: 'Mobile repair capable',
     mobileNo: 'Shop only',
+    ongoingJobs: 'Ongoing jobs',
+    continueJob: 'Continue',
     openRequests: 'Open requests',
     goAvailableNote: 'Go available to see nearby job requests.',
     noneNote: 'No open requests right now — checking every few seconds.',

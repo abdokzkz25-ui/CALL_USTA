@@ -655,6 +655,9 @@ export interface MechanicRepository {
    * afterward (the driver only ever asked for a tow). */
   claimAndQuoteFallbackTow(jobId: string, lineItems: LineItem[], total: number): Promise<boolean>;
   getJob(): Promise<JobRow | null>;
+  /** This mechanic's unfinished jobs, newest first: a follow-up repair after
+   * a tow, or a job left open when the app was closed. */
+  listMyJobs(): Promise<JobRow[]>;
   /** Bookkeeping write once the driver has accepted the range (job status
    * already `range_accepted`) — no new UI wait beyond that, same as the
    * rest of this screen's pre-existing on-site-assessment sequencing. */
@@ -815,6 +818,14 @@ class DemoMechanicRepository implements MechanicRepository {
   async getJob() {
     if (!activeJobId) return null;
     return fetchJob(activeJobId);
+  }
+
+  async listMyJobs() {
+    const userId = requireUserId();
+    return db.jobs
+      .filter((j) => j.mechanic_id === userId && j.status !== 'completed' && j.status !== 'cancelled')
+      .map((j) => ({ ...j }))
+      .reverse();
   }
 
   async advanceToEnRoute() {

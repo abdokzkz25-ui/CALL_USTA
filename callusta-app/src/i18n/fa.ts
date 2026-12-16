@@ -372,6 +372,8 @@ permTitle: 'مجوز لازم است',    permBody: 'از تنظیمات دست�
     radiusNote: 'شعاع {radius} کیلومتر · {mobile}',
     mobileYes: 'تعمیر در محل',
     mobileNo: 'فقط تعمیرگاه',
+    ongoingJobs: 'کارهای در جریان',
+    continueJob: 'ادامه',
     openRequests: 'درخواست‌های باز',
     goAvailableNote: 'برای دیدن درخواست‌های نزدیک، در دسترس شوید.',
     noneNote: 'فعلاً درخواست بازی نیست — هر چند ثانیه بررسی می‌شود.',

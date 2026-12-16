@@ -18,11 +18,10 @@ export function canOpenNotificationJob(expectedUserId: string, currentUserId: st
 
 export function pushRouteForJob(role: Role, status: string): PushRoute {
   if (role === 'mechanic') {
-    if (status === 'accepted' || status === 'repairing') return 'MechanicTracking';
-    if (status === 'range_proposed' || status === 'range_accepted' || status === 'awaiting_tow_for_repair' || status === 'on_site_assessment') {
-      return 'MechanicJob';
-    }
-    return 'MechanicDashboard';
+    if (status === 'requested' || status === 'completed' || status === 'cancelled' || status === 'no_mechanic_available') return 'MechanicDashboard';
+    // MechanicTracking waits for the price decision, then runs the work steps.
+    if (['quoted', 'fleet_approval_pending', 'tow_pending_fleet_approval', 'accepted', 'repairing'].includes(status)) return 'MechanicTracking';
+    return 'MechanicJob';
   }
   if (role === 'towing_company') {
     return status === 'completed' ? 'TowingCompanyDashboard' : 'TowingJob';

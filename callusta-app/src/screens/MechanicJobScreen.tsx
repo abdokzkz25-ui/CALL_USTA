@@ -13,6 +13,7 @@ import { mechanicRepository, getPreviewJobId, getJobMediaUrls, JobRow } from '..
 import { haversineKm, estimateEtaMin } from '../lib/geo';
 import { useI18n } from '../i18n';
 import { formatTRY } from '../lib/money';
+import { isTruckAtShop } from '../lib/jobFlow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MechanicJob'>;
 
@@ -96,8 +97,15 @@ export default function MechanicJobScreen({ navigation }: Props) {
     }
     mechanicRepository.getPreviewJob(previewId).then(async (j) => {
       setJob(j);
+      if (j?.price_range_min != null) setRangeMin(String(j.price_range_min));
+      if (j?.price_range_max != null) setRangeMax(String(j.price_range_max));
+      if (j && isTruckAtShop(j)) {
+        setRepairLocation('shop');
+        setStage('quote');
+        return;
+      }
       setStage(
-        j?.status === 'range_proposed'
+        j?.status === 'range_proposed' || j?.status === 'range_pending_fleet_approval'
           ? 'awaiting_range'
           : j?.status === 'range_accepted'
             ? 'awaiting_range'
@@ -181,7 +189,8 @@ export default function MechanicJobScreen({ navigation }: Props) {
         // between this poll tick and the last one.
         setStage('awaiting_tow_delivery');
       } else if (stageRef.current === 'awaiting_tow_delivery' && j?.status === 'on_site_assessment') {
-        setStage('assessment');
+        setRepairLocation('shop');
+        setStage('quote');
       } else if (j?.status === 'cancelled') {
         Alert.alert(t('mechanicJob.rangeDeclinedTitle'), t('mechanicJob.rangeDeclinedBody'));
         navigation.navigate('MechanicDashboard');
