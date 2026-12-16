@@ -554,6 +554,8 @@ confirmClaimTitle: 'Take this job?',    confirmClaimBody: 'The driver will see y
     },
   },
   toast: {
+    fleetLinked: "You're now linked to your fleet.",
+    fleetLinkFailed: 'That fleet link could not be used. Ask your fleet manager for a new one.',
     mechanicsFound: 'Mechanics found nearby — quote incoming',
     quoteReady: 'Quote ready from {name}',
     mechanicArrived: '{name} has arrived',

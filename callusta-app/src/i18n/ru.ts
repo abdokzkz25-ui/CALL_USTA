@@ -555,6 +555,8 @@ confirmClaimTitle: 'Взять этот заказ?',    confirmClaimBody: 'Во
     },
   },
   toast: {
+    fleetLinked: 'Вы подключены к автопарку.',
+    fleetLinkFailed: 'Ссылка автопарка не сработала. Попросите у менеджера новую.',
     mechanicsFound: 'Механики рядом найдены — смета скоро будет',
     quoteReady: 'Смета от {name} готова',
     mechanicArrived: '{name} на месте',

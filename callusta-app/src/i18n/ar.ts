@@ -555,6 +555,8 @@ confirmClaimTitle: 'هل تقبل هذه المهمة؟',    confirmClaimBody: '
     },
   },
   toast: {
+    fleetLinked: 'تم ربطك بأسطولك.',
+    fleetLinkFailed: 'تعذّر استخدام رابط الأسطول. اطلب رابطًا جديدًا من مدير أسطولك.',
     mechanicsFound: 'تم العثور على ميكانيكيين قريبين — العرض قادم',
     quoteReady: 'العرض جاهز من {name}',
     mechanicArrived: 'وصل {name}',

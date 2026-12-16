@@ -555,6 +555,8 @@ confirmClaimTitle: 'این کار را قبول می‌کنید؟',    confirmCl
     },
   },
   toast: {
+    fleetLinked: 'اکنون به ناوگان خود متصل هستید.',
+    fleetLinkFailed: 'لینک ناوگان قابل استفاده نبود. از مدیر ناوگان لینک جدید بخواهید.',
     mechanicsFound: 'مکانیک نزدیک پیدا شد — پیش‌فاکتور در راه است',
     quoteReady: 'پیش‌فاکتور {name} آماده است',
     mechanicArrived: '{name} رسید',

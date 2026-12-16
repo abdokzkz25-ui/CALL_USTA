@@ -555,6 +555,8 @@ confirmClaimTitle: 'Bu işi alıyor musunuz?',    confirmClaimBody: 'Sürücü t
     },
   },
   toast: {
+    fleetLinked: 'Artık filonuza bağlısınız.',
+    fleetLinkFailed: 'Filo bağlantısı kullanılamadı. Filo yöneticinizden yeni bir bağlantı isteyin.',
     mechanicsFound: 'Yakında usta bulundu — teklif geliyor',
     quoteReady: '{name} teklifini gönderdi',
     mechanicArrived: '{name} geldi',
