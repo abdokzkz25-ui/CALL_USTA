@@ -71,7 +71,6 @@ export const quoteLineItems: LineItem[] = [
   { key: 'minorParts', amount: 1250 },
 ];
 export const quoteTotal = quoteLineItems.reduce((sum, i) => sum + i.amount, 0); // ₺6.750
-export const repairDurationMin = 52;
 
 // Mutable — the driver-side quote as it currently stands (base quote,
 // or the result of a negotiation round). Payment and Invoice read this,
@@ -94,6 +93,7 @@ export const lineItemI18nKey: Record<string, string> = {
   labor: 'quote.lineLabor',
   minorParts: 'quote.lineMinorParts',
   negotiatedAdjustment: 'quote.lineNegotiatedAdjustment',
+  tow: 'quote.lineTow',
   handoffTravel: 'quote.lineHandoffTravel',
   handoffDiagnostic: 'quote.lineHandoffDiagnostic',
 };
