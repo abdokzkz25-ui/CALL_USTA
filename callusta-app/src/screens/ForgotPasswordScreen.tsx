@@ -5,6 +5,8 @@ import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, PrimaryButton, Muted } from '../components/ui';
 import { colors, radii } from '../theme';
 import { useI18n } from '../i18n';
+import { supabase } from '../lib/supabase';
+import { RESET_PASSWORD_URL } from '../lib/authLinks';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ForgotPassword'>;
 
@@ -18,7 +20,17 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
   const submit = async () => {
     setStatus('sending');
     setError(null);
-    // Demo mode — there's no email service, so nothing is actually sent.
+    if (supabase) {
+      const { error: sendError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: RESET_PASSWORD_URL });
+      // Supabase does not reveal whether the email is registered; an error here
+      // is a rate limit or a network problem.
+      if (sendError) {
+        setError(t('auth.genericError'));
+        setStatus('error');
+        return;
+      }
+    }
+    // Demo mode has no email service, so nothing is sent there.
     setStatus('sent');
   };
 
