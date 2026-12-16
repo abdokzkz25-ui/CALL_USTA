@@ -42,9 +42,22 @@ export default function TowingJobScreen({ navigation }: Props) {
     }
     towingCompanyRepository.getPreviewJob(previewId).then((j) => {
       setJob(j);
-      setStage('request');
+      if (j?.status === 'cancelled') {
+        setDeclineReason(j.fleet_decision_reason || j.cancel_reason || t('towingJob.declinedGeneric'));
+        setStage('declined');
+      } else if (j?.status === 'completed') {
+        setStage('completed');
+      } else if (j?.status === 'accepted') {
+        towingCompanyRepository.getSubmittedQuoteTotal().then(setTotal);
+        setStage('transporting');
+      } else if (j?.status === 'quoted' || j?.status === 'tow_pending_fleet_approval') {
+        towingCompanyRepository.getSubmittedQuoteTotal().then(setTotal);
+        setStage('awaiting_approval');
+      } else {
+        setStage('request');
+      }
     });
-  }, []);
+  }, [t]);
 
   const issue = job
     ? describeIssue(t, job.category, job.subcategory, job.description ?? '')

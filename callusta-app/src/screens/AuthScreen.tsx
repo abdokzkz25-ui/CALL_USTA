@@ -10,11 +10,16 @@ import { serviceCategories, driverAccount, EmploymentType, serviceRadiusOptions,
 import { useI18n } from '../i18n';
 import { signIn, signUp, getProfile, requireUserId } from '../lib/demoAuth';
 import { db, newId } from '../data/demoDb';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { chooseInitialRole, loadLiveRole, signInWithGoogle } from '../lib/googleAuth';
+import { isAppRole, roleHome } from '../lib/roleRoute';
+import { isLiveSignupProfile, type LiveSignupProfile, type TowVehicleType } from '../lib/signupProfile';
 import { getCurrentCoord } from '../lib/location';
 import { setPendingInviteToken, redeemPendingInviteIfAny } from '../lib/fleetInvite';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 type Mode = 'login' | 'signup';
+const towVehicleTypeOptions: TowVehicleType[] = ['flatbed', 'wheelLift', 'heavyDuty'];
 
 function DocUpload({ label, uri, uploadedText, tapToReplace, tapToUpload, onPick }: {
   label: string; uri: string | null; uploadedText: string; tapToReplace: string; tapToUpload: string; onPick: () => void;
@@ -70,7 +75,7 @@ export default function AuthScreen({ navigation, route }: Props) {
   // §1/§7 towing-company signup fields — deliberately small (free-text
   // pricing basis, a fixed short vehicle-type list) since there's no real
   // towing-company partner onboarded yet to design a fuller form against.
-  const [towVehicleTypes, setTowVehicleTypes] = useState<string[]>([]);
+  const [towVehicleTypes, setTowVehicleTypes] = useState<TowVehicleType[]>([]);
   const [fleetSize, setFleetSize] = useState('');
   const [pricingBasis, setPricingBasis] = useState('');
   const [employmentType, setEmploymentType] = useState<EmploymentType>('owner-operator');
@@ -93,6 +98,7 @@ export default function AuthScreen({ navigation, route }: Props) {
   const [locatingShop, setLocatingShop] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const roleLabel =
     role === 'driver' ? t('welcome.driverTitle') : role === 'mechanic' ? t('welcome.mechanicTitle') : t('welcome.towingTitle');
@@ -109,7 +115,7 @@ export default function AuthScreen({ navigation, route }: Props) {
     setServices((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
   };
 
-  const toggleVehicleType = (v: string) => {
+  const toggleVehicleType = (v: TowVehicleType) => {
     setTowVehicleTypes((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]));
   };
 
@@ -121,6 +127,17 @@ export default function AuthScreen({ navigation, route }: Props) {
     } finally {
       setLocatingShop(false);
     }
+  };
+
+  const submitGoogle = async () => {
+    setError(null);
+    setLoading(true);
+    const r = await signInWithGoogle();
+    setLoading(false);
+    if (r.status === 'cancelled') return;
+    if (r.status === 'error') return setError(t('auth.genericError'));
+    await redeemPendingInviteIfAny();
+    navigation.reset({ index: 0, routes: [{ name: r.status === 'ok' ? roleHome(r.role) : 'RolePicker' }] });
   };
 
   const goToDashboard = () => {
@@ -147,9 +164,97 @@ export default function AuthScreen({ navigation, route }: Props) {
     // reads mechanicAccount, so there's nothing to sync.
   };
 
+  const liveSignupProfile = (): LiveSignupProfile => {
+    if (role === 'driver') {
+      return {
+        role,
+        inviteToken: Boolean(inviteToken),
+        employmentType,
+        fleetName: fleetName.trim(),
+        fleetDot: fleetDot.trim(),
+        truckMake: truckMake.trim(),
+        truckModel: truckModel.trim(),
+        truckYear: truckYear.trim(),
+        truckPlate: truckPlate.trim(),
+      };
+    }
+    if (role === 'mechanic') {
+      return {
+        role,
+        services: [...services],
+        radius,
+        mobileCapable,
+        years: years.trim(),
+        offersTowing,
+        shopAddress: shopAddress.trim(),
+        shopCoord,
+      };
+    }
+    return {
+      role,
+      radius,
+      vehicleTypes: [...towVehicleTypes],
+      fleetSize: fleetSize.trim(),
+      pricingBasis: pricingBasis.trim(),
+    };
+  };
+
+  const finishLiveSignupProfile = async (): Promise<boolean> => {
+    if (!supabase) return false;
+    const { error } = await supabase.auth.updateUser({
+      data: { signup_profile: null, signup_profile_completed: true },
+    });
+    return !error;
+  };
+
   // Demo mode — accounts live in memory (src/lib/demoAuth.ts). An unknown
   // email logs straight in as a new account for this role.
   const submitLogin = async () => {
+    if (isSupabaseConfigured && supabase) {
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (signInError) {
+        setError(t('auth.genericError'));
+        return;
+      }
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) {
+        setError(t('auth.genericError'));
+        return;
+      }
+      let result = await loadLiveRole();
+      if (result.status === 'error' || result.status === 'cancelled') {
+        setError(t('auth.genericError'));
+        return;
+      }
+      const metadata = userData.user.user_metadata;
+      if (metadata.signup_profile !== undefined && metadata.signup_profile_completed !== true) {
+        if (!isLiveSignupProfile(metadata.signup_profile) || !isAppRole(metadata.role) || metadata.role !== metadata.signup_profile.role) {
+          setError(t('auth.genericError'));
+          return;
+        }
+        const signupProfile = metadata.signup_profile;
+        if (result.status === 'needsRole') {
+          if (!(await chooseInitialRole(signupProfile.role))) {
+            setError(t('auth.genericError'));
+            return;
+          }
+          result = { status: 'ok', role: signupProfile.role };
+        } else if (result.role !== signupProfile.role) {
+          setError(t('auth.genericError'));
+          return;
+        }
+        if (!(await completeLiveProfile(userData.user.id, signupProfile)) || !(await finishLiveSignupProfile())) {
+          setError(t('auth.genericError'));
+          return;
+        }
+      }
+      await redeemPendingInviteIfAny();
+      navigation.reset({
+        index: 0,
+        routes: [{ name: result.status === 'ok' ? roleHome(result.role) : 'RolePicker' }],
+      });
+      return;
+    }
     const { error: signInError } = signIn(email.trim(), password, role);
     if (signInError) {
       setError(t(signInError === 'roleMismatch' ? 'auth.roleMismatch' : 'auth.genericError'));
@@ -160,6 +265,37 @@ export default function AuthScreen({ navigation, route }: Props) {
   };
 
   const submitSignup = async () => {
+    if (isSupabaseConfigured && supabase) {
+      const profile = liveSignupProfile();
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { data: { role, full_name: name.trim(), signup_profile: profile, signup_profile_completed: false } },
+      });
+      if (signUpError) {
+        setError(t('auth.genericError'));
+        return;
+      }
+      if (!data.user) {
+        setError(t('auth.genericError'));
+        return;
+      }
+      if (!data.session) {
+        setNotice(t('auth.checkEmailBody'));
+        return;
+      }
+      if (!(await chooseInitialRole(role))) {
+        setError(t('auth.genericError'));
+        return;
+      }
+      if (!(await completeLiveProfile(data.user.id, profile)) || !(await finishLiveSignupProfile())) {
+        setError(t('auth.genericError'));
+        return;
+      }
+      await redeemPendingInviteIfAny();
+      navigation.reset({ index: 0, routes: [{ name: roleHome(role) }] });
+      return;
+    }
     const { error: signUpError } = signUp(email.trim(), password, role, name.trim());
     if (signUpError) {
       setError(t('auth.genericError'));
@@ -170,6 +306,58 @@ export default function AuthScreen({ navigation, route }: Props) {
     // No-ops if inviteToken was never set (the common case).
     await redeemPendingInviteIfAny();
     goToDashboard();
+  };
+
+  const completeLiveProfile = async (userId: string, profile: LiveSignupProfile): Promise<boolean> => {
+    if (!supabase) return false;
+    if (profile.role === 'driver') {
+      const { error: profileError } = await supabase.from('profiles').update({
+        employment_type: profile.inviteToken ? 'company-driver' : profile.employmentType,
+        declared_fleet_name: !profile.inviteToken && profile.employmentType === 'company-driver' ? profile.fleetName : null,
+        declared_fleet_mc_dot: !profile.inviteToken && profile.employmentType === 'company-driver' ? profile.fleetDot : null,
+      }).eq('id', userId);
+      if (profileError) return false;
+      if (profile.truckMake) {
+        let vehicleQuery = supabase.from('vehicles').select('id').eq('driver_id', userId).eq('make', profile.truckMake);
+        vehicleQuery = profile.truckModel ? vehicleQuery.eq('model', profile.truckModel) : vehicleQuery.is('model', null);
+        const year = profile.truckYear ? Number(profile.truckYear) : null;
+        vehicleQuery = year === null ? vehicleQuery.is('year', null) : vehicleQuery.eq('year', year);
+        vehicleQuery = profile.truckPlate ? vehicleQuery.eq('plate', profile.truckPlate) : vehicleQuery.is('plate', null);
+        const { data: existingVehicle, error: vehicleLookupError } = await vehicleQuery.limit(1).maybeSingle();
+        if (vehicleLookupError) return false;
+        if (existingVehicle) return true;
+        const { error } = await supabase.from('vehicles').insert({
+          driver_id: userId,
+          make: profile.truckMake,
+          model: profile.truckModel || null,
+          year,
+          plate: profile.truckPlate || null,
+        });
+        if (error) return false;
+      }
+    } else if (profile.role === 'mechanic') {
+      const { error } = await supabase.from('mechanic_profiles').update({
+        services: profile.services.map((s) => s.toLowerCase()),
+        service_radius_mi: Math.round(profile.radius * 0.621371),
+        mobile_capable: profile.mobileCapable,
+        years_experience: profile.years ? Number(profile.years) : null,
+        offers_towing: profile.offersTowing,
+        shop_address: profile.shopAddress || null,
+        shop_lat: profile.shopCoord?.latitude ?? null,
+        shop_lng: profile.shopCoord?.longitude ?? null,
+      }).eq('id', userId);
+      if (error) return false;
+    } else {
+      const vehicleType: Record<TowVehicleType, string> = { flatbed: 'flatbed', wheelLift: 'wheel-lift', heavyDuty: 'heavy-duty' };
+      const { error } = await supabase.from('towing_company_profiles').update({
+        service_area_mi: Math.round(profile.radius * 0.621371),
+        vehicle_types: profile.vehicleTypes.map((v) => vehicleType[v]),
+        fleet_size: profile.fleetSize ? Number(profile.fleetSize) : null,
+        pricing_basis: profile.pricingBasis || null,
+      }).eq('id', userId);
+      if (error) return false;
+    }
+    return true;
   };
 
   const completeProfile = (userId: string) => {
@@ -221,6 +409,7 @@ export default function AuthScreen({ navigation, route }: Props) {
 
   const submit = async () => {
     setError(null);
+    setNotice(null);
     setLoading(true);
     try {
       if (mode === 'login') {
@@ -288,7 +477,11 @@ export default function AuthScreen({ navigation, route }: Props) {
             )}
           </View>
 
-          {mode === 'login' && (
+          {isSupabaseConfigured && (
+            <PrimaryButton label={t('auth.continueWithGoogle')} onPress={submitGoogle} disabled={loading} />
+          )}
+
+          {mode === 'login' && !isSupabaseConfigured && (
             <View style={styles.confirmBanner}>
               <Text style={styles.confirmTitle}>{t('auth.demoModeTitle')}</Text>
               <Muted>{t('auth.demoModeBody')}</Muted>
@@ -303,6 +496,12 @@ export default function AuthScreen({ navigation, route }: Props) {
           )}
 
           {error && <Text style={styles.error}>{error}</Text>}
+          {notice && (
+            <View style={styles.confirmBanner}>
+              <Text style={styles.confirmTitle}>{t('auth.checkEmailTitle')}</Text>
+              <Muted>{notice}</Muted>
+            </View>
+          )}
 
           {mode === 'signup' && role === 'driver' && (
             <>
@@ -491,7 +690,7 @@ export default function AuthScreen({ navigation, route }: Props) {
               <View style={styles.fieldWrap}>
                 <Text style={[styles.label, { textAlign }]}>{t('auth.towVehicleTypes')}</Text>
                 <View style={[styles.chips, isRTL && styles.rowReverseWrap]}>
-                  {['flatbed', 'wheelLift', 'heavyDuty'].map((v) => (
+                  {towVehicleTypeOptions.map((v) => (
                     <Pressable key={v} style={[styles.chip, towVehicleTypes.includes(v) && styles.chipSelected]} onPress={() => toggleVehicleType(v)}>
                       <Text style={[styles.chipText, towVehicleTypes.includes(v) && styles.chipTextSelected]}>{t(`auth.towVehicleType.${v}`)}</Text>
                     </Pressable>

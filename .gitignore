@@ -3,5 +3,10 @@
 
 # AI agent config (kept local)
 CLAUDE.md
-.claude/
+.claude/*
+!.claude/agents/
 .superpowers/
+
+# local-only: never commit
+*.zip
+access token*.txt

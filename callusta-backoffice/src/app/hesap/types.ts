@@ -10,6 +10,7 @@ export type FieldName = 'name' | 'phone' | 'company' | 'extra';
 export type LeadState = {
   errors: Partial<Record<FieldName | 'kvkk' | 'type', string>>;
   success: boolean;
+  message?: string;
 };
 
 /** Bireysel waitlist asks for a vehicle category only (no plate: KVKK data minimisation). */

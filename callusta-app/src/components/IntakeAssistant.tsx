@@ -54,7 +54,6 @@ export function IntakeAssistant({ onApply }: { onApply: (draft: IntakeDraft) => 
     d.category ? `${t(`category.${d.category}`)}${d.subcategory ? ` — ${t(`issue.${d.category}.${d.subcategory}`)}` : ''}` : d.descriptionOriginal;
 
   const handle = (r: IntakeResponse, saidByMe?: string) => {
-    console.log('[agent] intake result', r.status, r.status === 'ok' ? r.transcript : r.reason);
     if (r.status !== 'ok') {
       return fail(r.reason === 'off_topic' || r.reason === 'refused' ? t('agent.offTopic') : t('agent.fallback'));
     }

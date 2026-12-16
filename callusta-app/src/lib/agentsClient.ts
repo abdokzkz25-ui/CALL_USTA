@@ -1,6 +1,6 @@
 // Client for the backoffice /api/agents/* routes (agents spec §4).
 // The AI key never lives here: the phone only knows the backoffice URL and
-// a demo token. Off unless EXPO_PUBLIC_AGENTS_ENABLED=true.
+// the user's Supabase access token. Off unless EXPO_PUBLIC_AGENTS_ENABLED=true.
 import type { IssueCategoryId } from '../data/issues';
 import type { RequestMobility, RequestType } from '../data/fixtures';
 
@@ -33,7 +33,16 @@ export type HomeForm = {
 };
 
 const URL_BASE = process.env.EXPO_PUBLIC_AGENTS_URL ?? '';
-const TOKEN = process.env.EXPO_PUBLIC_AGENTS_TOKEN ?? '';
+
+// TODO(P2-01): replace with the Supabase session access token (supabase.auth.getSession()).
+// Until then there is no session: null means no Authorization header is sent.
+export async function getAccessToken(): Promise<string | null> {
+  return null;
+}
+async function authHeader(): Promise<Record<string, string>> {
+  const t = await getAccessToken();
+  return t ? { Authorization: `Bearer ${t}` } : {};
+}
 
 export const agentsEnabled = () => process.env.EXPO_PUBLIC_AGENTS_ENABLED === 'true' && !!URL_BASE;
 
@@ -44,9 +53,10 @@ export async function postIntake(body: FormData | object, timeoutMs = 20000): Pr
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutMs);
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  const auth = await authHeader();
   const request = fetch(`${URL_BASE}/api/agents/intake`, {
     method: 'POST',
-    headers: isForm ? { 'x-agents-token': TOKEN } : { 'x-agents-token': TOKEN, 'Content-Type': 'application/json' },
+    headers: isForm ? auth : { ...auth, 'Content-Type': 'application/json' },
     body: isForm ? (body as FormData) : JSON.stringify(body),
     signal: ctrl.signal,
   }).then(async (res) => {
@@ -67,11 +77,11 @@ export async function postIntake(body: FormData | object, timeoutMs = 20000): Pr
 }
 
 export function reportDecision(runId: string, decision: 'confirmed' | 'edited' | 'discarded'): void {
-  fetch(`${URL_BASE}/api/agents/runs/${runId}/decision`, {
+  authHeader().then((auth) => fetch(`${URL_BASE}/api/agents/runs/${runId}/decision`, {
     method: 'POST',
-    headers: { 'x-agents-token': TOKEN, 'Content-Type': 'application/json' },
+    headers: { ...auth, 'Content-Type': 'application/json' },
     body: JSON.stringify({ decision }),
-  }).catch(() => {});
+  })).catch(() => {});
 }
 
 /** Fill the Home form from a draft. Never erases what the driver already
@@ -94,7 +104,7 @@ export async function postTranscribe(fd: FormData, timeoutMs = 15000): Promise<s
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(`${URL_BASE}/api/agents/transcribe`, { method: 'POST', headers: { 'x-agents-token': TOKEN }, body: fd, signal: ctrl.signal });
+    const res = await fetch(`${URL_BASE}/api/agents/transcribe`, { method: 'POST', headers: await authHeader(), body: fd, signal: ctrl.signal });
     if (!res.ok) return null;
     const j = await res.json();
     return j.status === 'ok' && typeof j.text === 'string' ? j.text : null;

@@ -9,6 +9,7 @@ export type RootStackParamList = {
   Auth: { role: Role; inviteToken?: string; offersTowing?: boolean };
   ForgotPassword: { role: Role };
   ResetPassword: undefined;
+  RolePicker: undefined;
   Home: undefined;
   Matching: undefined;
   Quote: undefined;

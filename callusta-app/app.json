@@ -9,7 +9,8 @@
     "userInterfaceStyle": "light",
     "backgroundColor": "#faf8f3",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.callusta.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +19,16 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.callusta.app",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -47,6 +57,7 @@
         }
       ],
       "expo-sharing",
+      "expo-notifications",
       "expo-status-bar",
       "expo-font",
       [
@@ -54,7 +65,16 @@
         {
           "microphonePermission": "Usta Çağır, arızanı sesle anlatabilmen için mikrofonuna erişmek ister. Ses kaydı saklanmaz."
         }
-      ]
-    ]
+      ],
+      "expo-secure-store",
+      "@maplibre/maplibre-react-native",
+      ["@react-native-google-signin/google-signin", { "iosUrlScheme": "com.googleusercontent.apps.989690713367-7p22rc9or5jesidepoicsi0utsn5d1js" }]
+    ],
+    "owner": "call-usta",
+    "extra": {
+      "eas": {
+        "projectId": "f3f1e2db-eb00-406f-804b-aa9d45309f4d"
+      }
+    }
   }
 }

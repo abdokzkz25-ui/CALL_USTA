@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { db, demoAge, type JobRow } from "@/lib/demo/db";
+import { demoAge, type JobRow } from "@/lib/demo/db";
+import { getFleetData } from "@/lib/data/fleet";
 import ShowOnMap from "./ShowOnMap";
 import { getProfile } from "@/lib/auth/profile";
 import { approveFleetJob, declineFleetJob, generateFleetInvite } from "./actions";
@@ -100,18 +101,16 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
   // Tenant isolation: every query below filters on the signed-in manager's
   // own fleet_id (demo stand-in for the Supabase RLS policies).
   const fleetId = profile.fleet_id;
-  const fleet = db.fleets.find((f) => f.id === fleetId);
-  const jobs = db.jobs.filter((j) => j.fleet_id === fleetId).sort((x, y) => y.created_at.localeCompare(x.created_at));
+  const { fleet, jobs, quotes, roster, names, invites, invoices, trucks: truckRows } = await getFleetData(fleetId);
   const jobIds = new Set(jobs.map((j) => j.id));
   const latestQuoteByJob = new Map<string, { total: number; status: string }>();
-  for (const q of db.quotes) {
+  for (const q of quotes) {
     if (!jobIds.has(q.job_id)) continue;
     // An accepted quote is the approved price; a later pending revision must not replace it.
     if (latestQuoteByJob.get(q.job_id)?.status === "accepted" && q.status !== "accepted") continue;
     latestQuoteByJob.set(q.job_id, q);
   }
-  const roster = db.fleet_drivers.filter((r) => r.fleet_id === fleetId);
-  const nameOf = (id: string | null) => db.profiles.find((p) => p.id === id)?.full_name ?? "—";
+  const nameOf = (id: string | null) => (id && names[id]) || "—";
 
   // §13 — every fleet-sponsored request routes here at whichever of the
   // three real gates it's sitting at (range, firm repair price, tow price),
@@ -140,8 +139,7 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
   // openJobs is newest-first; keep the first (newest) job per plate.
   const activeJobByPlate = new Map<string, JobRow>();
   for (const j of openJobs) if (j.truck_plate && !activeJobByPlate.has(j.truck_plate)) activeJobByPlate.set(j.truck_plate, j);
-  const trucks: TruckView[] = db.trucks
-    .filter((t) => t.fleet_id === fleetId)
+  const trucks: TruckView[] = truckRows
     .map((tr) => {
       const minutes = Math.max(0, Math.round(demoAge(tr.last_seen_at, requestTime.getTime()) / 60000));
       const job = activeJobByPlate.get(tr.plate);
@@ -174,9 +172,6 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
     if (r) return `${r} ${j.range_accepted_at ? t.amount.approvedRange : t.amount.rangeWord}`;
     return "—";
   }
-
-  const invites = db.fleet_invites.filter((i) => i.fleet_id === fleetId);
-  const invoices = db.fleet_invoices.filter((i) => i.fleet_id === fleetId);
 
   return (
     <div className="flex flex-col gap-10">

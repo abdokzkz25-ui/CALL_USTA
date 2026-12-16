@@ -7,6 +7,8 @@ import { Check } from '../components/Icon';
 import { colors, radii } from '../theme';
 import { useI18n, languages } from '../i18n';
 import { signOut } from '../lib/demoAuth';
+import { liveUserId } from '../lib/liveUser';
+import { signOutLive } from '../lib/googleAuth';
 import { setAssistantEnabled, useAssistantEnabled } from '../lib/assistantPref';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
@@ -63,8 +65,9 @@ export default function SettingsScreen({ navigation, route }: Props) {
           </Card>
         </Pressable>
         <Pressable
-          onPress={() => {
-            signOut();
+          onPress={async () => {
+            if (liveUserId()) await signOutLive();
+            else signOut();
             navigation.reset({ index: 0, routes: [{ name: 'Welcome' }] });
           }}
         >

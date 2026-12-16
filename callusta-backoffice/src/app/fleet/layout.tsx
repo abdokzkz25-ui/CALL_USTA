@@ -1,12 +1,12 @@
 import { requireRole } from "@/lib/auth/require-role";
-import { db } from "@/lib/demo/db";
+import { getFleetInfo } from "@/lib/data/fleet";
 import { AppHeader } from "@/components/ui";
 import { getLang } from "../get-lang";
 import { FLEET_DICT } from "./fleet-i18n";
 
 export default async function FleetLayout({ children }: { children: React.ReactNode }) {
   const profile = await requireRole("fleet_manager", "admin");
-  const fleet = db.fleets.find((f) => f.id === profile.fleet_id);
+  const fleet = profile.fleet_id ? await getFleetInfo(profile.fleet_id) : null;
   const lang = await getLang();
 
   return (

@@ -1,0 +1,88 @@
+name: Cron
+
+# Keep-alive (Supabase Free pauses after 7 days idle) and weekly logical backup
+# (Free has no backups). Mon 03:00 UTC backup + keep-alive, Thu 03:00 UTC keep-alive only.
+# GitHub emails the repo owner when a scheduled run fails.
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+    - cron: '0 3 * * 4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cron
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      # One tiny REST read with the public anon key (RLS returns no rows, still hits the DB).
+      # --fail makes a paused or broken project fail the job. Never use the service-role key here.
+      - name: Ping project
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 --max-time 30 \
+            -o /dev/null \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "https://kpsvgvwamfhzhqbyflvd.supabase.co/rest/v1/jobs?select=id&limit=1"
+
+  backup:
+    # Mondays only (the Thursday schedule is keep-alive only); always on manual runs.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '0 3 * * 1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: callusta-backoffice
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Require backup passphrase
+        run: |
+          # Dumps hold personal data (KVKK): never upload them unencrypted.
+          [ -n "$BACKUP_PASSPHRASE" ] || { echo "::error::BACKUP_PASSPHRASE secret is empty"; exit 1; }
+      - run: supabase link --project-ref kpsvgvwamfhzhqbyflvd
+      - name: Dump roles, schema, data
+        run: |
+          mkdir -p "$RUNNER_TEMP/backup"
+          d="$RUNNER_TEMP/backup"
+          supabase db dump --linked --role-only -f "$d/roles.sql"
+          supabase db dump --linked -f "$d/schema.sql"
+          supabase db dump --linked --data-only --use-copy -f "$d/data.sql"
+          gzip -9 "$d"/*.sql
+          ls -l "$d"
+      - name: Fail if a dump is empty or tiny
+        run: |
+          d="$RUNNER_TEMP/backup"
+          # ponytail: fixed floors; raise schema/data floors as the DB grows.
+          check() { s=$(stat -c %s "$d/$1.sql.gz"); echo "$1.sql.gz $s bytes"; [ "$s" -ge "$2" ] || { echo "::error::$1 dump too small ($s < $2 bytes)"; exit 1; }; }
+          check roles 100
+          check schema 2000
+          check data 200
+      - name: Encrypt dumps
+        run: |
+          d="$RUNNER_TEMP/backup"
+          for f in "$d"/*.sql.gz; do
+            printf %s "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 --passphrase-fd 0 -o "$f.gpg" "$f"
+            rm "$f"
+          done
+          ls -l "$d"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/backup/*.sql.gz.gpg
+          retention-days: 7
+          if-no-files-found: error

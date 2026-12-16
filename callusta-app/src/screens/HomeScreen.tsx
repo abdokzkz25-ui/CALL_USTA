@@ -4,7 +4,8 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import Svg, { Path } from 'react-native-svg';
-import MapView, { Marker, MapPressEvent, MarkerDragStartEndEvent } from 'react-native-maps';
+import { Camera as MapCamera, CameraRef, Map, ViewAnnotation } from '@maplibre/maplibre-react-native';
+import { MAP_STYLE } from '../components/mapStyle';
 import { RootStackParamList } from '../navigation/types';
 import { Button, Screen, LangButton, Segmented } from '../components/ui';
 import { Rise } from '../components/Motion';
@@ -118,7 +119,7 @@ export default function HomeScreen({ navigation }: Props) {
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const [locating, setLocating] = useState(false);
   const [gpsDenied, setGpsDenied] = useState(false);
-  const mapRef = useRef<MapView>(null);
+  const mapRef = useRef<CameraRef>(null);
   // Bumped on every manual pin move and on unmount, so a GPS fix that
   // lands late never overwrites the pin the driver just placed.
   const gpsOp = useRef(0);
@@ -146,7 +147,7 @@ export default function HomeScreen({ navigation }: Props) {
       if (!p.granted) promptOpenSettings(t);
       return;
     }
-    mapRef.current?.animateToRegion({ ...fix.coord, latitudeDelta: 0.01, longitudeDelta: 0.01 });
+    mapRef.current?.easeTo({ center: [fix.coord.longitude, fix.coord.latitude], zoom: 14.5 });
     await placePin(fix.coord, 'gps', fix.accuracyM, fix.timestamp);
   };
 
@@ -160,10 +161,10 @@ export default function HomeScreen({ navigation }: Props) {
     };
   }, []);
 
-  const movePin = (e: MapPressEvent | MarkerDragStartEndEvent) => {
+  const movePin = (lngLat: number[]) => {
     gpsOp.current++;
     setLocating(false);
-    placePin(e.nativeEvent.coordinate, 'manual');
+    placePin({ latitude: lngLat[1], longitude: lngLat[0] }, 'manual');
   };
 
   const pinNeeded = driverPin.source === 'default';
@@ -268,15 +269,19 @@ export default function HomeScreen({ navigation }: Props) {
     <Screen navigation={navigation}>
       <KeyboardAvoidingView style={styles.stage} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} onLayout={(e) => setStageHeight(e.nativeEvent.layout.height)}>
         <View style={StyleSheet.absoluteFill}>
-          <MapView
-            ref={mapRef}
-            style={StyleSheet.absoluteFill}
-            initialRegion={{ ...driverCoord, latitudeDelta: pinNeeded ? 0.08 : 0.01, longitudeDelta: pinNeeded ? 0.08 : 0.01 }}
-            mapPadding={{ top: 64, right: 16, bottom: Math.max(0, stageHeight - sheetTop), left: 16 }}
-            onPress={movePin}
-          >
-            <Marker coordinate={{ ...driverCoord }} title={t('home.pinTitle')} draggable onDragEnd={movePin} pinColor="#2a6df5" />
-          </MapView>
+          <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} attribution onPress={(e) => movePin(e.nativeEvent.lngLat)}>
+            <MapCamera
+              ref={mapRef}
+              initialViewState={{
+                center: [driverCoord.longitude, driverCoord.latitude],
+                zoom: pinNeeded ? 11 : 14.5,
+                padding: { top: 64, right: 16, bottom: Math.max(0, stageHeight - sheetTop), left: 16 },
+              }}
+            />
+            <ViewAnnotation id="driver-pin" lngLat={[driverCoord.longitude, driverCoord.latitude]} draggable onDragEnd={(e) => movePin(e.nativeEvent.lngLat)}>
+              <View accessibilityLabel={t('home.pinTitle')} style={styles.pin} />
+            </ViewAnnotation>
+          </Map>
         </View>
         <View style={[styles.controls, isRTL && styles.rowReverse]}>
           <Pressable style={styles.gearBtn} accessibilityRole="button" accessibilityLabel={t('settings.title')} onPress={() => navigation.navigate('Settings', { role: 'driver' })}>
@@ -448,6 +453,7 @@ export default function HomeScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  pin: { width: 22, height: 22, borderRadius: 11, borderWidth: 3, borderColor: '#fff', backgroundColor: '#2a6df5' },
   stage: { flex: 1, backgroundColor: colors.canvas },
   controls: { position: 'absolute', top: 12, left: 16, right: 16, flexDirection: 'row', gap: 8, alignItems: 'center' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.paper, borderTopLeftRadius: 26, borderTopRightRadius: 26, ...shadow.float },

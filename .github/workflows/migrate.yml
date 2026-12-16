@@ -1,0 +1,42 @@
+name: Migrate
+
+# Manual only: Run workflow (from main) or push a tag db-dryrun-* / db-apply-*.
+# Applies callusta-backoffice/supabase/migrations to the hosted project.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (list pending migrations, apply nothing)"
+        type: boolean
+        default: true
+  push:
+    tags: ['db-dryrun-*', 'db-apply-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: callusta-backoffice
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase link --project-ref kpsvgvwamfhzhqbyflvd
+      - if: ${{ inputs.dry_run || startsWith(github.ref, 'refs/tags/db-dryrun-') }}
+        run: supabase db push --dry-run
+      - if: ${{ (github.event_name == 'workflow_dispatch' && !inputs.dry_run) || startsWith(github.ref, 'refs/tags/db-apply-') }}
+        run: supabase db push

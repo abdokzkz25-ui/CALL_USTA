@@ -70,7 +70,7 @@ function DetailsForm({ type, onBusy }: { type: AccountType; onBusy: (busy: boole
       <div ref={successRef} tabIndex={-1} role="status" className="mt-10 rounded-[28px] border border-panel-line bg-white p-6 outline-offset-4 focus:outline-2 focus:outline-accent-dark sm:p-8">
         <span aria-hidden="true" className="mb-4 grid size-12 place-items-center rounded-full bg-signal text-2xl text-ink">✓</span>
         <h2 className="text-2xl font-extrabold">Kaydınız alındı</h2>
-        <p className="mt-3 text-muted">{message}</p>
+        <p className="mt-3 text-muted">{state.message ?? message}</p>
         <Link href="/" className="mt-5 inline-flex min-h-11 items-center font-semibold text-accent-dark underline">Ana sayfaya dön</Link>
       </div>
     );

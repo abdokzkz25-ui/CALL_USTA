@@ -96,7 +96,19 @@ export default function MechanicJobScreen({ navigation }: Props) {
     }
     mechanicRepository.getPreviewJob(previewId).then(async (j) => {
       setJob(j);
-      setStage('request');
+      setStage(
+        j?.status === 'range_proposed'
+          ? 'awaiting_range'
+          : j?.status === 'range_accepted'
+            ? 'awaiting_range'
+            : j?.status === 'awaiting_tow_for_repair'
+              ? 'awaiting_tow_delivery'
+              : j?.status === 'mechanic_en_route' || j?.status === 'on_site_assessment'
+                ? 'assessment'
+                : j?.status === 'quoted' || j?.status === 'fleet_approval_pending' || j?.status === 'tow_pending_fleet_approval'
+                  ? 'tow_awaiting_approval'
+                  : 'request'
+      );
       if (j) {
         const { photoUrl: p, videoUrl: v } = await getJobMediaUrls(j);
         setPhotoUrl(p);

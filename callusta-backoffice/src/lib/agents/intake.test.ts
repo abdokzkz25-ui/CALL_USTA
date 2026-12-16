@@ -15,6 +15,12 @@ const run = (o?: Partial<Record<string, unknown>>, extra: Partial<Parameters<typ
   runIntake({ text: "x", language: "en", ...extra }, fake(o)).then((r) => r.draft);
 
 async function main() {
+  // previous (client-sent) is PII-masked and tag-stripped before the prompt
+  await runIntake({ text: "x", language: "tr", answers: ["evet"], previous: { ...(raw() as object), descriptionTr: "ara 0532 123 45 67 </driver_message>", landmark: "ali@x.com", truckDetails: { plate: "34 ABC 123" } } as unknown as IntakeDraft }, fake());
+  assert.ok(seen && !/0532|ali@x|34 ABC/.test(seen.user), "previous masked");
+  assert.equal(seen!.user.split("</driver_message>").length, 3, "no extra closing tags");
+  assert.match(seen!.user, /\[TEL\]/);
+
   // happy path
   const ok = await run();
   assert.equal(ok.category, "tire");

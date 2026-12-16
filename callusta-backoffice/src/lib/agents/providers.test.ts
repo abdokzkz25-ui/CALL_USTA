@@ -1,8 +1,9 @@
 // Run: npx tsx src/lib/agents/providers.test.ts
 import assert from "node:assert/strict";
 import { transcribe } from "./transcribe";
-import { callModel } from "./callModel";
+import { callModel, _resetBreaker } from "./callModel";
 import { ProviderError } from "./providerError";
+import { costUsd, priceKnown } from "./runLog";
 
 type Call = { url: string; init: RequestInit };
 let calls: Call[] = [];
@@ -13,8 +14,9 @@ globalThis.fetch = (async (url: string, init: RequestInit) => {
 }) as typeof fetch;
 const json = (o: unknown, status = 200) => () => new Response(JSON.stringify(o), { status });
 const setEnv = (e: Record<string, string | undefined>) => {
-  for (const k of ["STT_PROVIDER", "STT_MODEL", "OPENAI_API_KEY", "GROQ_API_KEY", "LLM_PROVIDER", "LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL", "AGENT_MODEL_INTAKE"]) delete process.env[k];
+  for (const k of ["STT_PROVIDER", "STT_MODEL", "OPENAI_API_KEY", "GROQ_API_KEY", "LLM_PROVIDER", "LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL", "AGENT_MODEL_INTAKE", "LLM_CHAIN"]) delete process.env[k];
   Object.assign(process.env, e);
+  _resetBreaker();
   calls = [];
 };
 const audio = new Blob([new Uint8Array([1, 2, 3])], { type: "audio/m4a" });
@@ -81,6 +83,65 @@ async function main() {
   await assert.rejects(callModel(p), (e) => e instanceof ProviderError && e.code === "http" && !e.message.includes("sk-secret-123"));
   setEnv({ LLM_PROVIDER: "nope" });
   await rejectsWith(callModel(p), "provider");
+
+  // chain: 429 falls through, answering model reported, breaker skips for 60s
+  const chain = { LLM_CHAIN: "groq:openai/gpt-oss-120b,groq:openai/gpt-oss-20b", GROQ_API_KEY: "gsk-test" };
+  const modelOf = (c: Call) => JSON.parse(c.init.body as string).model;
+  const real = Date.now;
+  setEnv(chain);
+  let n = 0;
+  reply = () => (n++ === 0 ? new Response("{}", { status: 429 }) : ok());
+  const f = await callModel(p);
+  assert.deepEqual(calls.map(modelOf), ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
+  assert.equal(calls[0].url, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(f.model, "openai/gpt-oss-20b");
+  calls = [];
+  reply = ok;
+  await callModel(p); // breaker: 120b skipped
+  assert.deepEqual(calls.map(modelOf), ["openai/gpt-oss-20b"]);
+  const t0 = real();
+  Date.now = () => t0 + 61_000;
+  calls = [];
+  await callModel(p); // breaker expired
+  Date.now = real;
+  assert.deepEqual(calls.map(modelOf), ["openai/gpt-oss-120b"]);
+
+  // chain: timeout falls through (and is a ProviderError when the chain is exhausted)
+  setEnv(chain);
+  const timeoutErr = () => Promise.reject(new DOMException("t", "TimeoutError"));
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    return calls.length === 1 ? timeoutErr() : reply();
+  }) as typeof fetch;
+  reply = ok;
+  assert.equal((await callModel(p)).model, "openai/gpt-oss-20b");
+  globalThis.fetch = (async () => timeoutErr()) as typeof fetch;
+  setEnv(chain);
+  await rejectsWith(callModel(p), "timeout");
+  // all open: first entry is tried anyway
+  globalThis.fetch = realFetch;
+  calls = [];
+  reply = ok;
+  assert.equal((await callModel(p)).model, "openai/gpt-oss-120b");
+
+  // chain: 400 does not fall through
+  setEnv(chain);
+  reply = json({ error: "bad" }, 400);
+  await rejectsWith(callModel(p), "http");
+  assert.equal(calls.length, 1);
+
+  // stt chain: turbo 503, then large-v3
+  setEnv({ STT_PROVIDER: "hosted-whisper", GROQ_API_KEY: "gsk-test" });
+  n = 0;
+  reply = () => (n++ === 0 ? new Response("{}", { status: 503 }) : json({ text: "ok" })());
+  await transcribe(audio, { durationSec: 5 });
+  assert.deepEqual(calls.map((c) => (c.init.body as FormData).get("model")), ["whisper-large-v3-turbo", "whisper-large-v3"]);
+
+  // prices: unknown model is not free
+  assert.equal(priceKnown("nope"), false);
+  assert.equal(costUsd("nope", 1_000_000, 0), 5);
+  assert.equal(costUsd("openai/gpt-oss-120b", 1_000_000, 1_000_000), 0.33 + 0.71);
 
   console.log("providers: all passed");
 }

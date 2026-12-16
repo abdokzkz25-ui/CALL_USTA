@@ -21,6 +21,8 @@
 
 alter type public.app_role add value if not exists 'towing_company';
 
+-- Uses of new enum values below compare as ::text: Postgres forbids using an
+-- enum value added in the same transaction (SQLSTATE 55P04).
 -- Postgres requires a new enum value to be committed before it's usable in
 -- the same session/migration run in some Supabase CLI setups; if this
 -- migration fails on first run referencing 'towing_company' below, split
@@ -182,7 +184,7 @@ create policy "jobs: towing_company reads open tow pool"
     and towing_company_id is null
     and request_type in ('tow_only', 'tow_and_repair')
     and released_to_towing_companies = true
-    and public.current_role() = 'towing_company'
+    and public.current_role()::text = 'towing_company'
   );
 
 create policy "jobs: towing_company claims open tow job"
@@ -192,9 +194,9 @@ create policy "jobs: towing_company claims open tow job"
     and towing_company_id is null
     and request_type in ('tow_only', 'tow_and_repair')
     and released_to_towing_companies = true
-    and public.current_role() = 'towing_company'
+    and public.current_role()::text = 'towing_company'
   )
-  with check (towing_company_id = auth.uid() and public.current_role() = 'towing_company');
+  with check (towing_company_id = auth.uid() and public.current_role()::text = 'towing_company');
 
 create policy "jobs: towing_company reads assigned"
   on public.jobs for select
@@ -272,7 +274,7 @@ create policy "jobs: fleet_manager approves/declines own fleet's jobs"
   on public.jobs for update
   using (
     fleet_id = public.current_fleet_id()
-    and status in (
+    and status::text in (
       'range_proposed', 'range_pending_fleet_approval',
       'quoted', 'fleet_approval_pending',
       'tow_pending_fleet_approval'

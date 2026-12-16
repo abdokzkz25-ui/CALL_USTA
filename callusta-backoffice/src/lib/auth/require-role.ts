@@ -10,6 +10,7 @@ import { roleHome } from "./role-home";
 export async function requireRole(...allowed: Role[]): Promise<Profile> {
   const profile = await getProfile();
   if (!profile) redirect("/login");
+  if (!profile.role_chosen) redirect("/onboarding/role");
   if (!allowed.includes(profile.role)) redirect(roleHome(profile.role));
   return profile;
 }

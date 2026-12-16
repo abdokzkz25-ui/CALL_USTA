@@ -1,47 +1,42 @@
-import { StyleSheet, View } from 'react-native';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import { StyleSheet, Text, View } from 'react-native';
+import { Camera, GeoJSONSource, Layer, Map, ViewAnnotation } from '@maplibre/maplibre-react-native';
 import { colors, radii } from '../theme';
 import { Coord } from '../data/fixtures';
+import { MAP_STYLE } from './mapStyle';
 
 type Pin = { id: string; coord: Coord; label: string; kind: 'you' | 'mechanic' };
 
 export function DemoMap({ pins, route, height = 220 }: { pins: Pin[]; route?: Coord[]; height?: number }) {
-  const coords = pins.map((p) => p.coord);
-  const lats = coords.map((c) => c.latitude);
-  const lngs = coords.map((c) => c.longitude);
+  const lats = pins.map((p) => p.coord.latitude);
+  const lngs = pins.map((p) => p.coord.longitude);
   const midLat = (Math.min(...lats) + Math.max(...lats)) / 2;
   const midLng = (Math.min(...lngs) + Math.max(...lngs)) / 2;
-  const spreadLat = Math.max(...lats) - Math.min(...lats);
-  const spreadLng = Math.max(...lngs) - Math.min(...lngs);
+  const halfLat = Math.max((Math.max(...lats) - Math.min(...lats)) * 0.9, 0.02);
+  const halfLng = Math.max((Math.max(...lngs) - Math.min(...lngs)) * 0.9, 0.02);
 
   return (
     <View style={[styles.wrap, { height }]}>
-      <MapView
-        style={StyleSheet.absoluteFill}
-        initialRegion={{
-          latitude: midLat,
-          longitude: midLng,
-          latitudeDelta: Math.max(spreadLat * 1.8, 0.04),
-          longitudeDelta: Math.max(spreadLng * 1.8, 0.04),
-        }}
-      >
-        {/* Always pass copies: RN deep-freezes objects handed to native views in
-            dev, and pins share live objects (driverCoord, provider positions)
-            that setDriverPin()/the demo DB mutate later. */}
+      <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} attribution>
+        <Camera initialViewState={{ bounds: [midLng - halfLng, midLat - halfLat, midLng + halfLng, midLat + halfLat] }} />
+        {route && route.length > 1 && (
+          <GeoJSONSource
+            id="route"
+            data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route.map((c) => [c.longitude, c.latitude]) } }}
+          >
+            <Layer id="route-line" type="line" paint={{ 'line-color': colors.accentDark, 'line-width': 3, 'line-dasharray': [2, 2] }} />
+          </GeoJSONSource>
+        )}
         {pins.map((p) => (
-          <Marker
-            key={p.id}
-            coordinate={{ ...p.coord }}
-            title={p.label}
-            pinColor={p.kind === 'you' ? '#2a6df5' : colors.accentDark}
-          />
+          <ViewAnnotation key={p.id} id={p.id} lngLat={[p.coord.longitude, p.coord.latitude]}>
+            <View accessibilityLabel={p.label} style={[styles.dot, { backgroundColor: p.kind === 'you' ? '#2a6df5' : colors.accentDark }]} />
+          </ViewAnnotation>
         ))}
-        {route && route.length > 1 && <Polyline coordinates={route.map((c) => ({ ...c }))}strokeColor={colors.accentDark} strokeWidth={3} lineDashPattern={[6, 6]} />}
-      </MapView>
+      </Map>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { borderRadius: radii.lg, borderWidth: 2, borderColor: colors.panelLine, overflow: 'hidden' },
+  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 3, borderColor: '#fff' },
 });

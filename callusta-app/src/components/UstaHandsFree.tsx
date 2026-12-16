@@ -63,7 +63,6 @@ export function UstaHandsFree({ jobs, onOpenJob, onSkip }: { jobs: HfJob[]; onOp
     fd.append('language', lang);
     fd.append('durationSec', String(LISTEN_MS / 1000));
     const said = (await postTranscribe(fd)) ?? '';
-    console.log('[handsfree] heard', JSON.stringify(said));
     if (!alive.current) return;
     setHeard(said.trim());
     const pick = pickFromSpeech(said, list.length);

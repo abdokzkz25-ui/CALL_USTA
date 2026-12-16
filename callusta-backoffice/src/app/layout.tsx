@@ -18,6 +18,7 @@ const geistMono = Geist_Mono({
 const ogImage = existsSync(join(process.cwd(), "public", "images", "og.jpg")) ? ["/images/og.jpg"] : undefined;
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   openGraph: { title: "Usta Çağır", description: "Tır ve kamyon yol yardımı, filo onay paneli.", images: ogImage },
   title: "Usta Çağır · Tır ve kamyon yol yardımı, filo paneli",
   description: "Filo yöneticileri için tır ve kamyon yol yardımı, tamir ve çekici tekliflerini onaylama paneli.",
