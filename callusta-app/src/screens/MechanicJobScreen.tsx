@@ -15,6 +15,7 @@ import { useI18n } from '../i18n';
 import { formatTRY } from '../lib/money';
 import { notify } from '../components/Toast';
 import { isTruckAtShop } from '../lib/jobFlow';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MechanicJob'>;
 
@@ -134,7 +135,8 @@ export default function MechanicJobScreen({ navigation }: Props) {
   // range instead. Computed from the job as claimed/previewed, not
   // re-derived per render, since it shouldn't change mid-flow.
   const isRemoteEstimate = job?.request_type === 'tow_and_repair' && job?.released_to_towing_companies === true;
-  const market = marketPrice(job?.category ?? null, job?.subcategory);
+  // Computed from demo jobs, so never shown to a real usta as market data.
+  const market = isSupabaseConfigured ? null : marketPrice(job?.category ?? null, job?.subcategory);
   const isFallbackTow = job?.request_type === 'tow_only' && job?.released_to_towing_mechanics === true;
 
   // Claiming is binding for the driver — ask once before it lands.

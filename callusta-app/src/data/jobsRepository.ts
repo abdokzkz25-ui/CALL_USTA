@@ -598,7 +598,11 @@ export const jobsRepository: JobsRepository = route(new DemoJobsRepository(), li
 // pass (MechanicDashboard/Job/Tracking read fixtures.ts directly).
 // ============================================================
 
+export type MechanicSelf = { name: string; rating: number | null; radiusKm: number | null; mobileCapable: boolean; availability: boolean };
+
 export interface MechanicRepository {
+  /** The signed-in mechanic's own header data for the dashboard. */
+  getMyProfile(): Promise<MechanicSelf | null>;
   getAvailability(): Promise<boolean>;
   setAvailability(available: boolean): Promise<void>;
   /** Real device position (migration 0008) — `MechanicDashboard` pings
@@ -696,6 +700,13 @@ class DemoMechanicRepository implements MechanicRepository {
   private profile() {
     const userId = requireUserId();
     return db.mechanic_profiles.find((m) => m.id === userId) ?? null;
+  }
+
+  async getMyProfile() {
+    const p = getProfile();
+    if (!p) return null;
+    const m = db.mechanic_profiles.find((x) => x.id === p.id);
+    return { name: p.full_name, rating: m?.rating_avg ?? null, radiusKm: m?.service_radius_km ?? null, mobileCapable: m?.mobile_capable ?? true, availability: m?.availability ?? false };
   }
 
   async getAvailability() {
@@ -899,6 +910,8 @@ export const mechanicRepository: MechanicRepository = route(new DemoMechanicRepo
 // ============================================================
 
 export interface TowingCompanyRepository {
+  /** The signed-in company's own header data for the dashboard. */
+  getMyProfile(): Promise<{ name: string; availability: boolean } | null>;
   getAvailability(): Promise<boolean>;
   setAvailability(available: boolean): Promise<void>;
   /** The open tow pool — tow_only jobs only (ADR-12/migration 0020
@@ -928,6 +941,11 @@ class DemoTowingCompanyRepository implements TowingCompanyRepository {
   private profile() {
     const userId = requireUserId();
     return db.towing_company_profiles.find((t) => t.id === userId) ?? null;
+  }
+
+  async getMyProfile() {
+    const p = getProfile();
+    return p && { name: p.full_name, availability: db.towing_company_profiles.find((t) => t.id === p.id)?.availability ?? false };
   }
 
   async getAvailability() {

@@ -8,8 +8,8 @@ import { colors } from '../theme';
 import { mechanicEarnings } from '../data/fixtures';
 import { mechanicRepository, setPreviewJobId, switchActiveJobTo, JobRow, OpenPoolJob } from '../data/jobsRepository';
 import { describeIssue } from '../data/issues';
-import { getProfile } from '../lib/demoAuth';
-import { db } from '../data/demoDb';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { signOutCurrent } from '../lib/signOut';
 import { getCurrentCoord } from '../lib/location';
 import { haversineKm } from '../lib/geo';
 import { Coord } from '../data/fixtures';
@@ -20,6 +20,7 @@ import { marketPrice } from '../lib/priceStats';
 import { useAssistantEnabled } from '../lib/assistantPref';
 import { agentsEnabled } from '../lib/agentsClient';
 import { formatTRY } from '../lib/money';
+import { notify } from '../components/Toast';
 import { pushRouteForJob } from '../lib/pushRoute';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MechanicDashboard'>;
@@ -42,16 +43,14 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
   const announced = useRef(new Set<string>());
 
   useEffect(() => {
-    (async () => {
-      const profile = getProfile();
-      if (!profile) return;
-      const mechProfile = db.mechanic_profiles.find((m) => m.id === profile.id);
-      setName(profile?.full_name || t('welcome.mechanicTitle'));
-      setRating(mechProfile?.rating_avg ?? null);
-      setRadiusKm(mechProfile?.service_radius_km ?? null);
-      setMobileCapable(mechProfile?.mobile_capable ?? true);
-      setAvailable(mechProfile?.availability ?? false);
-    })();
+    mechanicRepository.getMyProfile().then((me) => {
+      if (!me) return;
+      setName(me.name || t('welcome.mechanicTitle'));
+      setRating(me.rating);
+      setRadiusKm(me.radiusKm);
+      setMobileCapable(me.mobileCapable);
+      setAvailable(me.availability);
+    }).catch(() => notify(t('auth.genericError')));
   }, []);
 
   const refreshPool = useCallback(async () => {
@@ -258,7 +257,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
         </Card>
 
         <View style={{ flex: 1 }} />
-        <Pressable onPress={() => navigation.navigate('Welcome')}>
+        <Pressable onPress={async () => { await signOutCurrent(); navigation.reset({ index: 0, routes: [{ name: 'Welcome' }] }); }}>
           <Text style={styles.logout}>{t('mechanicDashboard.logOut')}</Text>
         </Pressable>
       </ScrollView>
@@ -266,7 +265,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
         <AssistantFab role="usta" initialY={9999} open={botOpen} onOpenChange={setBotOpen} title={t('bot.ustaTitle')}>
           <UstaHandsFree
             jobs={openPool.slice(0, 3).map((job) => {
-              const m = marketPrice(job.category, job.subcategory);
+              const m = isSupabaseConfigured ? null : marketPrice(job.category, job.subcategory); // demo figures only
               return { id: job.id, summary: describeIssue(t, job.category, job.subcategory, job.description ?? '').summary, detail: job.description ?? '', market: m ? t('bot.hfMarket', { median: m.median }) : '' };
             })}
             onOpenJob={openJob}

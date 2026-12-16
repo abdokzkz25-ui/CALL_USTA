@@ -4,7 +4,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { JobsRepository, MechanicRepository, TowingCompanyRepository, JobRow, JobStatus, PriceRange, RepairLocation } from './jobsRepository';
 import { currentRequest, resetCurrentRequest, driverCoord, paymentState, handoffTravelFee, diagnosticHandoffRate, LineItem, Coord } from './fixtures';
-import { mapJob, mapPoolJob, filterNear, mapChat, mapProvider, mapQuoteView, withHandoffLines } from './supabaseMappers';
+import { mapJob, mapPoolJob, filterNear, mapChat, mapProvider, mapQuoteView, mapMechanicSelf, withHandoffLines } from './supabaseMappers';
 
 /** The single "active job" pointer lives in jobsRepository.ts; shared via this. */
 export type ActiveJob = { get(): string | null; set(id: string | null): void };
@@ -233,7 +233,16 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
   const rangeArgs = (r: PriceRange) => ({ p_range_min: r.min, p_range_max: r.max, p_range_comment: r.comment });
   const quoteArgs = (lineItems: LineItem[], total: number) => ({ p_line_items: lineItems, p_total: total });
 
+  const myName = async () => ok(await sb.from('profiles').select('full_name').eq('id', uid()).maybeSingle())?.full_name ?? '';
+
   const mechanic: MechanicRepository = {
+    async getMyProfile() {
+      const [name, m] = await Promise.all([
+        myName(),
+        sb.from('mechanic_profiles').select('rating_avg, service_radius_mi, mobile_capable, availability').eq('id', uid()).maybeSingle().then(ok),
+      ]);
+      return mapMechanicSelf(name, m);
+    },
     getAvailability: profileTable('mechanic_profiles').get,
     setAvailability: profileTable('mechanic_profiles').set,
     async updateMyLocation(c: Coord) {
@@ -286,6 +295,10 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
   };
 
   const towing: TowingCompanyRepository = {
+    async getMyProfile() {
+      const [name, availability] = await Promise.all([myName(), profileTable('towing_company_profiles').get()]);
+      return { name, availability };
+    },
     getAvailability: profileTable('towing_company_profiles').get,
     setAvailability: profileTable('towing_company_profiles').set,
     async listOpenTowPool() {
