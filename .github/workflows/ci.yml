@@ -52,6 +52,31 @@ jobs:
       - run: npm test
       # callusta-app has no lint script yet; add one and a step here when it does.
 
+  system:
+    # The real app and website against one real database (e2e/run.ts).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: system-test-screenshots
+          path: e2e/.build/failures
+          include-hidden-files: true
+          if-no-files-found: ignore
+
   security:
     runs-on: ubuntu-latest
     permissions:
