@@ -48,7 +48,8 @@ jobs:
           cache: npm
           cache-dependency-path: callusta-app/package-lock.json
       - run: npm ci
-      - run: npx tsc --noEmit
+      - run: npm run typecheck
+      - run: npm test
       # callusta-app has no lint script yet; add one and a step here when it does.
 
   security:
