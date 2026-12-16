@@ -67,7 +67,7 @@ jobs:
         working-directory: callusta-backoffice
       - run: npm audit --omit=dev --audit-level=high
         working-directory: callusta-app
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Only needed for organization-owned repos:
