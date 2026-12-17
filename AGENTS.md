@@ -26,7 +26,7 @@ than most training data.
 - **The database decides.** Prices and job status change through RPCs
   (`claim_job`, `submit_quote`, `accept_quote`, `decline_quote`,
   `rpc_fleet_decide_job`). Direct writes are limited by `guard_job_update`
-  (0032). Do not add a policy that lets a client write them.
+  (`20261217200100_job_status_guard`, once 0032). Do not add a policy that lets a client write them.
 - **Check the role, not only the id.** Fleet drivers share `fleet_id` with
   their manager.
 - **Never edit a migration that is on `main`.** Add a new one named by timestamp

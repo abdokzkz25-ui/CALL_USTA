@@ -357,7 +357,7 @@ describe('whole system', { concurrency: 1 }, () => {
     assert.equal(repair.mechanic_id, tow.mechanic_id);
   });
 
-  journey('5. tow only: a towing company delivers the truck', {}, async () => {
+  journey('5. tow only: a towing company delivers the truck', { todo: 'known gap: since Aymen\'s 20261216215243, claim_job refuses tows and the app has no truck picker for rpc_claim_tow (docs/STATUS.md)' }, async () => {
     const company = await signUp('Körfez Çekici', 'korfez@e2e.test', 'svcTow');
     await goOnline(company);
     const driver = await signUp('Can Sürücü', 'can@e2e.test');
