@@ -8,7 +8,7 @@
 // Payments stay mocked exactly as before (no charge/payout exists).
 
 import { IssueCategoryId } from './issues';
-import { currentRequest, resetCurrentRequest, driverCoord, paymentState, Coord, LineItem, ChatMessage, handoffTravelFee, diagnosticHandoffRate } from './fixtures';
+import { currentRequest, resetCurrentRequest, driverCoord, paymentState, Coord, LineItem, ChatMessage, handoffTravelFee, diagnosticHandoffRate, PaymentMethod } from './fixtures';
 import { haversineKm } from '../lib/geo';
 import { getCurrentRole, getProfile, requireUserId } from '../lib/demoAuth';
 import { supabase } from '../lib/supabase';
@@ -250,6 +250,14 @@ function advanceLinkedJobsAfterCompletion(jobId: string): void {
   }
 }
 
+/** Work (repair or transport) starts only once the price is accepted — same rule as migration 0032. */
+function startWork(): void {
+  if (!activeJobId) return;
+  if (!updateJob(activeJobId, { status: 'repairing' }, (j) => j.status === 'accepted' || j.status === 'repairing')) {
+    throw new Error('The price has not been accepted yet');
+  }
+}
+
 // A mechanic tapping an open-pool card on MechanicDashboard is only
 // *previewing* a job — claiming (and becoming activeJobId) happens when
 // they actually tap Accept on MechanicJob, same two-step shape the
@@ -263,9 +271,12 @@ export function getPreviewJobId() {
   return previewJobId;
 }
 
-/** Reads a job and lets the simulated counterparty take its turn first. */
+/** Reads a job and lets the simulated counterparty take its turn first.
+ * Returns a copy, like a database read: demoDb changes rows in place, and
+ * React skips a re-render when setState gets the same object again. */
 function fetchJob(jobId: string): JobRow | null {
-  return simulateCounterparty(findJob(jobId), getCurrentRole());
+  const job = simulateCounterparty(findJob(jobId), getCurrentRole());
+  return job && { ...job };
 }
 
 /** Demo mode has no media storage — the local device URI picked on Home
@@ -380,10 +391,8 @@ export interface JobsRepository {
   declineQuote(reasonKey: string | null): Promise<void>;
   getChatMessages(): Promise<ChatMessage[]>;
   sendChatMessage(text: string): Promise<void>;
-  /** `methodId` is one of fixtures.ts's paymentMethodIds ('card' | 'comcheck' | 'fleet'). */
-  pay(methodId: string): Promise<void>;
-  /** ComCheck/EFS path (SAD ADR-6) — still mocked by design, not a real Comdata/EFS call. */
-  verifyComcheckCode(code: string): Promise<{ verified: boolean }>;
+  /** Records how the job is settled (cash or fleet bill). No money moves through the app. */
+  pay(method: PaymentMethod): Promise<void>;
   cancelJob(reasonKey: string | null): Promise<void>;
   /** Closes a real gap flagged in docs/callusta-technical-blueprint.md §3.1 —
    * `reviews` had RLS but nothing wrote to it. Clears the active job after,
@@ -560,13 +569,8 @@ class DemoJobsRepository implements JobsRepository {
     db.chat_messages.push({ id: newId('msg'), job_id: activeJobId, sender_id: requireUserId(), text: text.trim(), created_at: nowIso() });
   }
 
-  async pay(methodId: string) {
-    // Mocked by design — no charge/payout implementation exists.
-    paymentState.method = methodId;
-  }
-
-  async verifyComcheckCode(code: string) {
-    return { verified: code.trim().length >= 4 };
+  async pay(method: PaymentMethod) {
+    paymentState.method = method;
   }
 
   async cancelJob(reasonKey: string | null) {
@@ -594,7 +598,11 @@ export const jobsRepository: JobsRepository = route(new DemoJobsRepository(), li
 // pass (MechanicDashboard/Job/Tracking read fixtures.ts directly).
 // ============================================================
 
+export type MechanicSelf = { name: string; rating: number | null; radiusKm: number | null; mobileCapable: boolean; availability: boolean };
+
 export interface MechanicRepository {
+  /** The signed-in mechanic's own header data for the dashboard. */
+  getMyProfile(): Promise<MechanicSelf | null>;
   getAvailability(): Promise<boolean>;
   setAvailability(available: boolean): Promise<void>;
   /** Real device position (migration 0008) — `MechanicDashboard` pings
@@ -644,6 +652,9 @@ export interface MechanicRepository {
    * afterward (the driver only ever asked for a tow). */
   claimAndQuoteFallbackTow(jobId: string, lineItems: LineItem[], total: number): Promise<boolean>;
   getJob(): Promise<JobRow | null>;
+  /** This mechanic's unfinished jobs, newest first: a follow-up repair after
+   * a tow, or a job left open when the app was closed. */
+  listMyJobs(): Promise<JobRow[]>;
   /** Bookkeeping write once the driver has accepted the range (job status
    * already `range_accepted`) — no new UI wait beyond that, same as the
    * rest of this screen's pre-existing on-site-assessment sequencing. */
@@ -689,6 +700,13 @@ class DemoMechanicRepository implements MechanicRepository {
   private profile() {
     const userId = requireUserId();
     return db.mechanic_profiles.find((m) => m.id === userId) ?? null;
+  }
+
+  async getMyProfile() {
+    const p = getProfile();
+    if (!p) return null;
+    const m = db.mechanic_profiles.find((x) => x.id === p.id);
+    return { name: p.full_name, rating: m?.rating_avg ?? null, radiusKm: m?.service_radius_km ?? null, mobileCapable: m?.mobile_capable ?? true, availability: m?.availability ?? false };
   }
 
   async getAvailability() {
@@ -806,6 +824,14 @@ class DemoMechanicRepository implements MechanicRepository {
     return fetchJob(activeJobId);
   }
 
+  async listMyJobs() {
+    const userId = requireUserId();
+    return db.jobs
+      .filter((j) => j.mechanic_id === userId && j.status !== 'completed' && j.status !== 'cancelled')
+      .map((j) => ({ ...j }))
+      .reverse();
+  }
+
   async advanceToEnRoute() {
     if (activeJobId) updateJob(activeJobId, { status: 'mechanic_en_route' });
   }
@@ -862,12 +888,12 @@ class DemoMechanicRepository implements MechanicRepository {
   }
 
   async advanceToRepairing() {
-    if (activeJobId) updateJob(activeJobId, { status: 'repairing' });
+    startWork();
   }
 
   async completeJob() {
     if (!activeJobId) return;
-    updateJob(activeJobId, { status: 'completed' });
+    if (!updateJob(activeJobId, { status: 'completed' }, (j) => j.status === 'repairing')) throw new Error('Job is not in progress');
     advanceLinkedJobsAfterCompletion(activeJobId);
     activeJobId = null;
   }
@@ -884,6 +910,8 @@ export const mechanicRepository: MechanicRepository = route(new DemoMechanicRepo
 // ============================================================
 
 export interface TowingCompanyRepository {
+  /** The signed-in company's own header data for the dashboard. */
+  getMyProfile(): Promise<{ name: string; availability: boolean } | null>;
   getAvailability(): Promise<boolean>;
   setAvailability(available: boolean): Promise<void>;
   /** The open tow pool — tow_only jobs only (ADR-12/migration 0020
@@ -913,6 +941,11 @@ class DemoTowingCompanyRepository implements TowingCompanyRepository {
   private profile() {
     const userId = requireUserId();
     return db.towing_company_profiles.find((t) => t.id === userId) ?? null;
+  }
+
+  async getMyProfile() {
+    const p = getProfile();
+    return p && { name: p.full_name, availability: db.towing_company_profiles.find((t) => t.id === p.id)?.availability ?? false };
   }
 
   async getAvailability() {
@@ -960,12 +993,12 @@ class DemoTowingCompanyRepository implements TowingCompanyRepository {
 
   /** §20's tow-job status walk reuses 'repairing' to mean "in transport". */
   async advanceToTransporting() {
-    if (activeJobId) updateJob(activeJobId, { status: 'repairing' });
+    startWork();
   }
 
   async completeJob() {
     if (!activeJobId) return;
-    updateJob(activeJobId, { status: 'completed' });
+    if (!updateJob(activeJobId, { status: 'completed' }, (j) => j.status === 'repairing')) throw new Error('Job is not in progress');
     advanceLinkedJobsAfterCompletion(activeJobId);
     activeJobId = null;
   }

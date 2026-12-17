@@ -4,7 +4,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { JobsRepository, MechanicRepository, TowingCompanyRepository, JobRow, JobStatus, PriceRange, RepairLocation } from './jobsRepository';
 import { currentRequest, resetCurrentRequest, driverCoord, paymentState, handoffTravelFee, diagnosticHandoffRate, LineItem, Coord } from './fixtures';
-import { mapJob, mapPoolJob, filterNear, mapChat, mapProvider, mapQuoteView, withHandoffLines } from './supabaseMappers';
+import { mapJob, mapPoolJob, filterNear, mapChat, mapProvider, mapQuoteView, mapMechanicSelf, withHandoffLines } from './supabaseMappers';
 
 /** The single "active job" pointer lives in jobsRepository.ts; shared via this. */
 export type ActiveJob = { get(): string | null; set(id: string | null): void };
@@ -79,6 +79,12 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
   /** A profile update that matches no row (missing profile row) must not look like success. */
   const requireRow = (r: { data: unknown[] | null; error: { message: string } | null }, msg: string) => {
     if (ok(r).length === 0) throw new Error(msg);
+  };
+  /** Work starts only once the price is accepted (0032 enforces it too). A retry while already repairing is fine. */
+  const startWork = async () => {
+    if (!(await patchActive({ status: 'repairing' }, { status: ['accepted', 'repairing'] }))) {
+      throw new Error('The price has not been accepted yet');
+    }
   };
   const finishJob = async () => {
     const job = await activeJob();
@@ -184,12 +190,9 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
       if (!id || !text.trim()) return;
       ok(await sb.from('chat_messages').insert({ job_id: id, sender_id: uid(), text: text.trim() }));
     },
-    // Payments stay mocked: `payments` has read-only RLS for participants and no payment provider is wired.
-    async pay(methodId) {
-      paymentState.method = methodId;
-    },
-    async verifyComcheckCode(code) {
-      return { verified: code.trim().length >= 4 };
+    // Cash or fleet bill (ADR-004): nothing to charge, and `payments` is read-only for participants.
+    async pay(method) {
+      paymentState.method = method;
     },
     async cancelJob(reasonKey) {
       await patchActive({ status: 'cancelled', cancel_reason: reasonKey, cancelled_by: 'driver' });
@@ -230,7 +233,16 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
   const rangeArgs = (r: PriceRange) => ({ p_range_min: r.min, p_range_max: r.max, p_range_comment: r.comment });
   const quoteArgs = (lineItems: LineItem[], total: number) => ({ p_line_items: lineItems, p_total: total });
 
+  const myName = async () => ok(await sb.from('profiles').select('full_name').eq('id', uid()).maybeSingle())?.full_name ?? '';
+
   const mechanic: MechanicRepository = {
+    async getMyProfile() {
+      const [name, m] = await Promise.all([
+        myName(),
+        sb.from('mechanic_profiles').select('rating_avg, service_radius_mi, mobile_capable, availability').eq('id', uid()).maybeSingle().then(ok),
+      ]);
+      return mapMechanicSelf(name, m);
+    },
     getAvailability: profileTable('mechanic_profiles').get,
     setAvailability: profileTable('mechanic_profiles').set,
     async updateMyLocation(c: Coord) {
@@ -251,6 +263,9 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
     claimRemoteEstimate: (jobId, range) => claim(jobId, 'remote_estimate', rangeArgs(range)),
     claimAndQuoteFallbackTow: (jobId, lineItems, total) => claim(jobId, 'fallback_tow', quoteArgs(lineItems, total)),
     getJob: activeJob,
+    async listMyJobs() {
+      return ok(await sb.from('jobs').select('*').eq('mechanic_id', uid()).not('status', 'in', '(completed,cancelled)').order('created_at', { ascending: false })).map(mapJob);
+    },
     async advanceToEnRoute() {
       await patchActive({ status: 'mechanic_en_route' });
     },
@@ -275,13 +290,15 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
       await rpcOrThrow('submit_quote', { p_job_id: id, p_line_items: q.lineItems, p_total: q.total });
     },
     getSubmittedQuoteTotal: quoteTotal,
-    async advanceToRepairing() {
-      await patchActive({ status: 'repairing' });
-    },
+    advanceToRepairing: startWork,
     completeJob: finishJob,
   };
 
   const towing: TowingCompanyRepository = {
+    async getMyProfile() {
+      const [name, availability] = await Promise.all([myName(), profileTable('towing_company_profiles').get()]);
+      return { name, availability };
+    },
     getAvailability: profileTable('towing_company_profiles').get,
     setAvailability: profileTable('towing_company_profiles').set,
     async listOpenTowPool() {
@@ -291,9 +308,7 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
     claimAndQuoteJob: (jobId, lineItems, total) => claim(jobId, 'tow', quoteArgs(lineItems, total)),
     getJob: activeJob,
     getSubmittedQuoteTotal: quoteTotal,
-    async advanceToTransporting() {
-      await patchActive({ status: 'repairing' }); // §20: tow jobs reuse 'repairing' for "in transport"
-    },
+    advanceToTransporting: startWork, // §20: tow jobs reuse 'repairing' for "in transport"
     completeJob: finishJob,
   };
 

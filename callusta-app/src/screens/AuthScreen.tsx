@@ -136,7 +136,7 @@ export default function AuthScreen({ navigation, route }: Props) {
     setLoading(false);
     if (r.status === 'cancelled') return;
     if (r.status === 'error') return setError(t('auth.genericError'));
-    await redeemPendingInviteIfAny();
+    if (r.status === 'ok') await redeemPendingInviteIfAny(t); // else RolePicker does it, after the role is set
     navigation.reset({ index: 0, routes: [{ name: r.status === 'ok' ? roleHome(r.role) : 'RolePicker' }] });
   };
 
@@ -248,7 +248,7 @@ export default function AuthScreen({ navigation, route }: Props) {
           return;
         }
       }
-      await redeemPendingInviteIfAny();
+      if (result.status === 'ok') await redeemPendingInviteIfAny(t);
       navigation.reset({
         index: 0,
         routes: [{ name: result.status === 'ok' ? roleHome(result.role) : 'RolePicker' }],
@@ -260,7 +260,7 @@ export default function AuthScreen({ navigation, route }: Props) {
       setError(t(signInError === 'roleMismatch' ? 'auth.roleMismatch' : 'auth.genericError'));
       return;
     }
-    await redeemPendingInviteIfAny();
+    await redeemPendingInviteIfAny(t);
     goToDashboard();
   };
 
@@ -292,7 +292,7 @@ export default function AuthScreen({ navigation, route }: Props) {
         setError(t('auth.genericError'));
         return;
       }
-      await redeemPendingInviteIfAny();
+      await redeemPendingInviteIfAny(t);
       navigation.reset({ index: 0, routes: [{ name: roleHome(role) }] });
       return;
     }
@@ -304,7 +304,7 @@ export default function AuthScreen({ navigation, route }: Props) {
     completeProfile(requireUserId());
     syncLocalAccountFixtures();
     // No-ops if inviteToken was never set (the common case).
-    await redeemPendingInviteIfAny();
+    await redeemPendingInviteIfAny(t);
     goToDashboard();
   };
 

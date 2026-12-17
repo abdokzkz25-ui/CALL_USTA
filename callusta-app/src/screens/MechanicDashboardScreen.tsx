@@ -5,11 +5,11 @@ import { RootStackParamList } from '../navigation/types';
 import { Screen, Card, LangButton } from '../components/ui';
 import { Star, Gear, Bolt } from '../components/Icon';
 import { colors } from '../theme';
-import { mechanicEarnings, platformFeeRate } from '../data/fixtures';
-import { mechanicRepository, setPreviewJobId, OpenPoolJob } from '../data/jobsRepository';
+import { mechanicEarnings } from '../data/fixtures';
+import { mechanicRepository, setPreviewJobId, switchActiveJobTo, JobRow, OpenPoolJob } from '../data/jobsRepository';
 import { describeIssue } from '../data/issues';
-import { getProfile } from '../lib/demoAuth';
-import { db } from '../data/demoDb';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { signOutCurrent } from '../lib/signOut';
 import { getCurrentCoord } from '../lib/location';
 import { haversineKm } from '../lib/geo';
 import { Coord } from '../data/fixtures';
@@ -20,6 +20,8 @@ import { marketPrice } from '../lib/priceStats';
 import { useAssistantEnabled } from '../lib/assistantPref';
 import { agentsEnabled } from '../lib/agentsClient';
 import { formatTRY } from '../lib/money';
+import { notify } from '../components/Toast';
+import { pushRouteForJob } from '../lib/pushRoute';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MechanicDashboard'>;
 const POOL_POLL_MS = 4000;
@@ -33,6 +35,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
   const [radiusKm, setRadiusKm] = useState<number | null>(null);
   const [mobileCapable, setMobileCapable] = useState(true);
   const [openPool, setOpenPool] = useState<OpenPoolJob[]>([]);
+  const [myJobs, setMyJobs] = useState<JobRow[]>([]);
   const [myCoord, setMyCoord] = useState<Coord | null>(null);
   const [botOpen, setBotOpen] = useState(false);
   const botOn = useAssistantEnabled() && agentsEnabled();
@@ -40,16 +43,14 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
   const announced = useRef(new Set<string>());
 
   useEffect(() => {
-    (async () => {
-      const profile = getProfile();
-      if (!profile) return;
-      const mechProfile = db.mechanic_profiles.find((m) => m.id === profile.id);
-      setName(profile?.full_name || t('welcome.mechanicTitle'));
-      setRating(mechProfile?.rating_avg ?? null);
-      setRadiusKm(mechProfile?.service_radius_km ?? null);
-      setMobileCapable(mechProfile?.mobile_capable ?? true);
-      setAvailable(mechProfile?.availability ?? false);
-    })();
+    mechanicRepository.getMyProfile().then((me) => {
+      if (!me) return;
+      setName(me.name || t('welcome.mechanicTitle'));
+      setRating(me.rating);
+      setRadiusKm(me.radiusKm);
+      setMobileCapable(me.mobileCapable);
+      setAvailable(me.availability);
+    }).catch(() => notify(t('auth.genericError')));
   }, []);
 
   const refreshPool = useCallback(async () => {
@@ -103,6 +104,27 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [available, myCoord, radiusKm]);
+
+  // Own unfinished jobs show whether or not the usta is taking new ones.
+  useEffect(() => {
+    let stopped = false;
+    const poll = async () => {
+      const jobs = await mechanicRepository.listMyJobs().catch(() => null);
+      if (!stopped && jobs) setMyJobs(jobs);
+    };
+    poll();
+    const id = setInterval(poll, POOL_POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+    };
+  }, []);
+
+  const resumeJob = (job: JobRow) => {
+    switchActiveJobTo(job.id);
+    setPreviewJobId(job.id);
+    navigation.navigate(pushRouteForJob('mechanic', job.status));
+  };
 
   const toggleAvailable = async (value: boolean) => {
     setAvailable(value);
@@ -160,6 +182,21 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
           />
         </Card>
 
+        {myJobs.length > 0 && (
+          <>
+            <Text style={styles.sectionTitle}>{t('mechanicDashboard.ongoingJobs')}</Text>
+            <Card>
+              {myJobs.map((job, i) => (
+                <Pressable key={job.id} style={[styles.poolRow, i > 0 && styles.poolRowBorder, isRTL && styles.rowReverse]} onPress={() => resumeJob(job)}>
+                  <Bolt size={18} />
+                  <Text style={[styles.payJob, { flex: 1 }]}>{describeIssue(t, job.category, job.subcategory, job.description ?? '').summary}</Text>
+                  <Text style={styles.mutedSmall}>{t('mechanicDashboard.continueJob')}</Text>
+                </Pressable>
+              ))}
+            </Card>
+          </>
+        )}
+
         <Text style={styles.sectionTitle}>{t('mechanicDashboard.openRequests')}</Text>
         {!available ? (
           <Card>
@@ -213,14 +250,14 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
                 <Text style={styles.muted}>{e.date}</Text>
               </View>
               <View style={{ alignItems: isRTL ? 'flex-start' : 'flex-end' }}>
-                <Text style={styles.payNet}>+{formatTRY(Math.round(e.total * (1 - platformFeeRate)))}</Text>
+                <Text style={styles.payNet}>+{formatTRY(e.total)}</Text>
               </View>
             </View>
           ))}
         </Card>
 
         <View style={{ flex: 1 }} />
-        <Pressable onPress={() => navigation.navigate('Welcome')}>
+        <Pressable onPress={async () => { await signOutCurrent(); navigation.reset({ index: 0, routes: [{ name: 'Welcome' }] }); }}>
           <Text style={styles.logout}>{t('mechanicDashboard.logOut')}</Text>
         </Pressable>
       </ScrollView>
@@ -228,7 +265,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
         <AssistantFab role="usta" initialY={9999} open={botOpen} onOpenChange={setBotOpen} title={t('bot.ustaTitle')}>
           <UstaHandsFree
             jobs={openPool.slice(0, 3).map((job) => {
-              const m = marketPrice(job.category, job.subcategory);
+              const m = isSupabaseConfigured ? null : marketPrice(job.category, job.subcategory); // demo figures only
               return { id: job.id, summary: describeIssue(t, job.category, job.subcategory, job.description ?? '').summary, detail: job.description ?? '', market: m ? t('bot.hfMarket', { median: m.median }) : '' };
             })}
             onOpenJob={openJob}

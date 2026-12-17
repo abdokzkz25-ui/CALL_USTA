@@ -7,8 +7,8 @@ import { Gear, Bolt } from '../components/Icon';
 import { colors } from '../theme';
 import { towingCompanyRepository, setPreviewJobId, OpenPoolJob } from '../data/jobsRepository';
 import { describeIssue } from '../data/issues';
-import { getProfile } from '../lib/demoAuth';
-import { db } from '../data/demoDb';
+import { notify } from '../components/Toast';
+import { signOutCurrent } from '../lib/signOut';
 import { useI18n } from '../i18n';
 
 // §7's new role (docs/callusta-complete-job-workflow.md) — deliberately
@@ -25,13 +25,11 @@ export default function TowingCompanyDashboardScreen({ navigation }: Props) {
   const [openPool, setOpenPool] = useState<OpenPoolJob[]>([]);
 
   useEffect(() => {
-    (async () => {
-      const profile = getProfile();
-      if (!profile) return;
-      const towProfile = db.towing_company_profiles.find((t) => t.id === profile.id);
-      setName(profile?.full_name || t('towingDashboard.defaultName'));
-      setAvailable(towProfile?.availability ?? false);
-    })();
+    towingCompanyRepository.getMyProfile().then((me) => {
+      if (!me) return;
+      setName(me.name || t('towingDashboard.defaultName'));
+      setAvailable(me.availability);
+    }).catch(() => notify(t('auth.genericError')));
   }, []);
 
   const refreshPool = useCallback(async () => {
@@ -122,7 +120,7 @@ export default function TowingCompanyDashboardScreen({ navigation }: Props) {
 
         <View style={{ flex: 1 }} />
         <PrimaryButton label={t('towingDashboard.refresh')} onPress={refreshPool} />
-        <Pressable onPress={() => navigation.navigate('Welcome')}>
+        <Pressable onPress={async () => { await signOutCurrent(); navigation.reset({ index: 0, routes: [{ name: 'Welcome' }] }); }}>
           <Text style={styles.logout}>{t('towingDashboard.logOut')}</Text>
         </Pressable>
       </ScrollView>

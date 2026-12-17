@@ -6,6 +6,7 @@ import { Screen, TopBar, PrimaryButton, Muted } from '../components/ui';
 import { useI18n } from '../i18n';
 import { appRoles, roleHome } from '../lib/roleRoute';
 import { chooseInitialRole } from '../lib/googleAuth';
+import { redeemPendingInviteIfAny } from '../lib/fleetInvite';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RolePicker'>;
 
@@ -20,6 +21,7 @@ export default function RolePickerScreen({ navigation }: Props) {
     const ok = await chooseInitialRole(role);
     setBusy(false);
     if (!ok) return setError(true);
+    if (role === 'driver') await redeemPendingInviteIfAny(t);
     navigation.reset({ index: 0, routes: [{ name: roleHome(role) }] });
   };
   return (

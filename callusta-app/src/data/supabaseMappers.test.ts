@@ -3,7 +3,7 @@ const assert = {
   equal: (a: unknown, b: unknown) => { if (a !== b) throw new Error(`${a} !== ${b}`); },
   deepEqual: (a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${JSON.stringify(a)} !== ${JSON.stringify(b)}`); },
 };
-import { mapJob, mapPoolJob, filterNear, mapChat, mapProvider, mapQuoteView, withHandoffLines } from './supabaseMappers';
+import { mapJob, mapPoolJob, filterNear, mapChat, mapMechanicSelf, mapProvider, mapQuoteView, withHandoffLines } from './supabaseMappers';
 
 const raw = { id: 'j1', driver_id: 'd', mechanic_id: 'm', towing_company_id: null, status: 'quoted', category: 'tire', subcategory: 'flat',
   description: 'x', photos: null, lat: '41.01', lng: 28.97, tow_fee: null, price_range_min: '100.50', request_type: 'repair', mobility: 'moves',
@@ -34,4 +34,6 @@ assert.equal(qv.mechanicName, 'Ali');
 const h = withHandoffLines([{ key: 'labor', amount: 1000 }], 1000, 1000, 0.01);
 assert.equal(h.total, 2010);
 assert.equal(h.lineItems.length, 3);
+assert.deepEqual(mapMechanicSelf('Ali', { rating_avg: '4.80', service_radius_mi: 31, mobile_capable: false, availability: true }), { name: 'Ali', rating: 4.8, radiusKm: 50, mobileCapable: false, availability: true });
+assert.deepEqual(mapMechanicSelf('', null), { name: '', rating: null, radiusKm: null, mobileCapable: true, availability: false });
 console.log('supabaseMappers ok');

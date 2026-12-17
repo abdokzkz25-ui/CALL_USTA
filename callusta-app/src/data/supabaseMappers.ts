@@ -1,6 +1,6 @@
 // Pure DB-row -> app-type mappers for the Supabase repositories. No
 // react-native / supabase imports so a plain tsx script can test them.
-import type { JobRow, OpenPoolJob, MatchedProvider, QuoteView } from './jobsRepository';
+import type { JobRow, MechanicSelf, OpenPoolJob, MatchedProvider, QuoteView } from './jobsRepository';
 import type { ChatMessage, Coord, LineItem } from './fixtures';
 import { haversineKm } from '../lib/geo';
 
@@ -61,6 +61,12 @@ export function mapProvider(kind: MatchedProvider['kind'], profile: Row | null, 
     specialty: ((details?.services as string[] | undefined) ?? []).join(', '),
     coord: lat != null && lng != null ? { latitude: lat, longitude: lng } : null,
   };
+}
+
+/** The signup form stores the radius in miles (service_radius_mi); screens use km. */
+export function mapMechanicSelf(name: string, m: Row | null): MechanicSelf {
+  const mi = num(m?.service_radius_mi);
+  return { name, rating: num(m?.rating_avg), radiusKm: mi == null ? null : Math.round(mi * 1.609344), mobileCapable: m?.mobile_capable ?? true, availability: m?.availability ?? false };
 }
 
 export function mapQuoteView(job: JobRow, q: Row, provider: MatchedProvider): QuoteView {

@@ -21,6 +21,7 @@ import { RootStackParamList } from './src/navigation/types';
 import { I18nProvider } from './src/i18n';
 import { ToastHost } from './src/components/Toast';
 import { setPendingInviteToken } from './src/lib/fleetInvite';
+import { parseRecoveryLink } from './src/lib/authLinks';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import AuthScreen from './src/screens/AuthScreen';
 import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
@@ -73,6 +74,14 @@ export default function App() {
     IBMPlexMono_600SemiBold,
   });
 
+  const [openReset, setOpenReset] = useState(false);
+  const [navReady, setNavReady] = useState(false);
+  useEffect(() => {
+    if (!openReset || !navReady) return;
+    setOpenReset(false);
+    navigationRef.navigate('ResetPassword');
+  }, [openReset, navReady]);
+
   // Driver join-link: store the token immediately (survives a cold start,
   // see src/lib/fleetInvite.ts) and,
   // if navigation is already mounted (the normal warm-app case — a
@@ -87,8 +96,17 @@ export default function App() {
         navigationRef.navigate('Auth', { role: 'driver', inviteToken: token });
       }
     };
-    const sub = Linking.addEventListener('url', ({ url }) => applyJoinFleetUrl(url));
-    Linking.getInitialURL().then((url) => { if (url) applyJoinFleetUrl(url); });
+    // Emailed password-reset link: sign in with its tokens, then ask for the
+    // new password. Held until the navigator is ready on a cold start.
+    const applyRecoveryUrl = async (url: string) => {
+      const tokens = parseRecoveryLink(url);
+      if (!tokens || !supabase) return;
+      const { error } = await supabase.auth.setSession(tokens);
+      if (!error) setOpenReset(true);
+    };
+    const open = (url: string) => { void applyJoinFleetUrl(url); void applyRecoveryUrl(url); };
+    const sub = Linking.addEventListener('url', ({ url }) => open(url));
+    Linking.getInitialURL().then((url) => { if (url) open(url); });
     return () => sub.remove();
   }, []);
 
@@ -148,7 +166,7 @@ export default function App() {
 
   return (
     <I18nProvider>
-      <NavigationContainer ref={navigationRef}>
+      <NavigationContainer ref={navigationRef} onReady={() => setNavReady(true)}>
         <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }} initialRouteName="Welcome">
           <Stack.Screen name="Welcome" component={WelcomeScreen} />
           <Stack.Screen name="Auth" component={AuthScreen} />
