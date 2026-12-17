@@ -10,17 +10,15 @@ export function roleHome(role: Role): string {
     case "fleet_manager":
       return "/fleet";
     case "driver":
-      return "/no-access";
+      return "/driver";
+    case "mechanic":
+      return "/mechanic";
+    case "towing_company":
+      return "/towing";
     case "support_agent":
     case "admin":
-      // The support portal (ticket queue + lookup) was pulled out of this
-      // repo to become its own app/line later — archived, not deleted, at
-      // /archive/callusta-backoffice-support-portal. Until that app exists,
-      // these roles have no home here.
-      return "/no-access";
+      return "/admin/applications";
     default:
-      // mechanic has no business in the back office — they live in the
-      // Expo app. Land them somewhere that says so, not a 404.
       return "/no-access";
   }
 }

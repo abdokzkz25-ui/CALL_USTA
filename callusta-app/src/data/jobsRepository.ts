@@ -1,4 +1,4 @@
-// ADR-4 (SAD.md): every external dependency sits behind an interface.
+// ADR-4 (docs/architecture/SAD.md): every external dependency sits behind an interface.
 // DEMO MODE: the Supabase implementations that used to live here are
 // replaced by in-memory ones backed by ./demoDb.ts — same interfaces, same
 // row shapes, so screens don't know the difference. demoDb's

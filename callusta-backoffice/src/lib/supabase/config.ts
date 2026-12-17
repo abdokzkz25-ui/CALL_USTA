@@ -8,8 +8,14 @@ export function assertDemoAllowed(): void {
   }
 }
 
+export function isPublicDemoBuild(): boolean {
+  return process.env.NEXT_PUBLIC_DEMO === "1";
+}
+
 export function isSupabaseConfigured(): boolean {
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return true;
+  if (isPublicDemoBuild()) return false;
+  const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  if (configured) return true;
   assertDemoAllowed();
   return false;
 }

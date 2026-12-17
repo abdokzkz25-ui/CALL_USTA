@@ -1,7 +1,7 @@
 # Call Usta Türkiye — Decision log
 
 Rule: when two plans disagree, the stricter safe option wins, and the conflict is written down here.
-Precedence (from the master prompt): founder decisions → safety/financial invariants in `CALL_USTA-FINAL-PLAN.md` → code truth → `CALL_USTA-TURKEY-AI-PLAN.md` → market research snapshot.
+Precedence (from the master prompt): founder decisions → safety/financial invariants in `docs/product/CALL_USTA-FINAL-PLAN.md` → code truth → `docs/product/CALL_USTA-TURKEY-AI-PLAN.md` → market research snapshot.
 
 Independent review of the plans: [reviews/2026-10-23-codex-plan-review.md](reviews/2026-10-23-codex-plan-review.md) (Codex, `gpt-6.1-sol`).
 Code review of this batch: [reviews/2026-10-23-codex-code-review.md](reviews/2026-10-23-codex-code-review.md): no P0; 1 P1 fixed and re-reviewed; no open P0/P1.

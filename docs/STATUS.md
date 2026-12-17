@@ -1,13 +1,15 @@
 # Usta Çağır: what is done, what is left, how to do it
 
-**17 December 2026.** This is the current status. Older status files in `docs/` are history.
+**18 December 2026.** This is the current status. Older status files in `docs/` are history.
 
 ## In short
 
-- The phone app, the website and the database rules work together in our tests: 13 of 13 full journeys.
+- The phone app, the website and the database rules work together in our tests: 12 of 13 full journeys (towing companies taking a tow is the known gap below).
 - Aymen's website is live at https://call-usta-backoffice.callusta.workers.dev, built from Aymen's branch, with real login.
+- Aymen's branch (his PRs #22, #23 and #24) is merged into `main`: web dashboards, admin pages, fleet vehicles and the Cloudflare deploy.
+- **Towing companies cannot take a tow from the phone app** since that merge. See [1](#1-towing-companies-cannot-take-a-tow-from-the-app).
 - **The phone app is not ready for real users yet.** The live database is missing seven of our migrations, and no phone build has been tested.
-- Do these next, in order: [1. join the two code lines](#1-join-our-main-with-aymens-branch), [2. update the live database](#2-update-the-live-database), [3. build the phone app](#3-build-the-phone-app-and-test-google-login).
+- Do these next, in order: [2. update the live database](#2-update-the-live-database), [3. build the phone app](#3-build-the-phone-app-and-test-google-login).
 
 ---
 
@@ -41,8 +43,8 @@
 ### How it is tested
 | What | Result |
 |---|---|
-| Whole system: real app + website + database rules (`e2e/`) | 13 of 13 |
-| Database rules (pgTAP) | 217 checks |
+| Whole system: real app + website + database rules (`e2e/`) | 12 of 13; tow only is a known gap |
+| Database rules (pgTAP), ours and Aymen's | 318 checks |
 | App and website: tests, types, lint, build | Pass in CI |
 
 **Not tested:** a real phone, Google's own login window, push notifications, and this version against the live database.
@@ -51,45 +53,15 @@
 
 ## What is left, and how
 
-### 1. Join our `main` with Aymen's branch
+### 1. Towing companies cannot take a tow from the app
 
-Aymen's branch `feat/web-role-dashboards-and-deploy-readiness` (PR #5 in the fork) has the dashboards, the admin pages, the fleet vehicle list and the live deployment. Ours has the job rules, the sign-up work and the whole-system test. Neither has the other's work.
+Aymen's `20261216215243` makes `claim_job` refuse every tow: a tow must be claimed with `rpc_claim_tow`, which names one of the company's trucks. The phone app still claims with `claim_job` and has no truck picker, so the company's price never sends. The whole-system test marks journey 5 as a known gap. **Decide with Aymen:**
 
-```bash
-git switch -c sync/web-dashboards main
-git fetch git@github.com:AYMENsl25/CALL_USTA.git feat/web-role-dashboards-and-deploy-readiness
-git merge FETCH_HEAD
-```
-
-A trial merge gave conflicts in 5 files:
-
-| File | What to keep |
-|---|---|
-| `callusta-backoffice/src/lib/data/fleet.ts` | Aymen's version, plus our `vehicles(plate)` in `JOB_COLS` and the line that fills `truck_plate` |
-| `callusta-backoffice/package.json` | Both sides' packages, with `maplibre-gl` at 5 |
-| `callusta-backoffice/package-lock.json` | Delete it and run `npm install` |
-| `README.md`, `callusta-backoffice/README.md` | Aymen's layout, with our setup and test sections |
-
-Do step 2 in the same pull request, because the migrations only run together after that fix.
-
-### 2. Update the live database
-
-**What is live** (according to PR #5): 0001–0030, 0035, 0036 and Aymen's seven `202612…` migrations.
-**What is missing:** 0031, 0032, 0033, 0034, `20261217210000_job_vehicle`, `20261217211000_job_ai_summary` and `20261217220000_job_media_follows_job`.
-
-We rebuilt that state in a local database and tried it:
-
-1. **0032 fails**, because Aymen's migration already removed one of the policies it drops. In the last two lines of `0032_job_status_guard.sql`, change `drop policy` to `drop policy if exists`. This is the one exception to "never edit a migration": 0032 was never applied to a live database, and a new database ends up the same.
-2. **A database built from zero also fails**, because our 0032 and 0033 sort before Aymen's files. In `20261216214710_atomic_tow_assignment.sql` and `20261217132000_fleet_intake_and_admin_user_management.sql`, the statements on `"jobs: towing_company claims open tow job"` (use `drop policy if exists`) and `"jobs: driver manages own"` (wrap the `alter policy` in a `do` block that ignores `undefined_object`) must accept a missing policy. Aymen's files are already live, so agree on this edit with Aymen first. CI needs it, the live database does not.
-3. **Towing companies cannot take a job from the phone app.** Aymen's database only accepts a claim that names a truck (`rpc_claim_tow`); the app claims and sends the price in one step (`claim_job`). **Decide with Aymen:**
-   - **A, quick:** let the company owner claim without choosing a truck, with the SQL below. The app needs no change. Four of Aymen's checks in `07_phase2_hardening.test.sql` expect the opposite and must be updated.
-   - **B, fuller:** add a truck picker to the app and one database function that claims, sets the truck and sends the price together.
-4. **Suspended drivers could still use their jobs**, because our 0033 replaces a policy where Aymen had added that check. The SQL below puts it back.
-
-With these changes, all 217 of our checks pass, both on the rebuilt live database and on one built from zero. Of Aymen's checks, 201 pass and the four from option A fail.
+- **A, quick:** let the company owner claim without choosing a truck, with the SQL below as a new migration. The app needs no change. Four of Aymen's checks in `07_phase2_hardening.test.sql` expect the opposite and must be updated.
+- **B, fuller:** add a truck picker to the app and one database function that claims, sets the truck and sends the price together.
 
 <details>
-<summary>SQL for points 3A and 4: save as a new migration, <code>supabase migration new sync_rules</code></summary>
+<summary>SQL for option A: save as a new migration, <code>supabase migration new tow_claim_without_truck</code></summary>
 
 ```sql
 -- The phone app claims a tow and sends its price in one step (claim_job 'tow').
@@ -114,27 +86,27 @@ begin
   perform pg_catalog.set_config('app.tow_assignment', '', true);
 end;
 $$;
-
--- 0033 split the driver policy and lost the "suspended accounts" check from 20261217132000.
-alter policy "jobs: driver reads own" on public.jobs
-  using (driver_id = auth.uid() and public.current_role()::text = 'driver');
-alter policy "jobs: driver updates own" on public.jobs
-  using (driver_id = auth.uid() and public.current_role()::text = 'driver')
-  with check (driver_id = auth.uid() and public.current_role()::text = 'driver');
-alter policy "jobs: driver creates own" on public.jobs
-  with check (
-    driver_id = auth.uid() and public.current_role()::text = 'driver'
-    and status::text = 'requested' and mechanic_id is null and towing_company_id is null
-    and handoff_mechanic_id is null and related_job_id is null
-    and price_range_min is null and price_range_max is null
-  );
 ```
 </details>
+
+### How the merge was done (18 December)
+
+- Conflicts in `fleet.ts`, `package.json`, the lockfile and both READMEs. The fleet job list shows the plate saved on the job, and falls back to the driver's current fleet truck for older jobs.
+- Our 0031–0034 were never applied to the live database, so they were renamed to `20261217200000`–`20261217200300`. A database built from zero now runs them after Aymen's live migrations, in the same order the live database will. Aymen's files are unchanged.
+- 0032 skips the tow-claim policy Aymen already removed (`drop policy if exists`).
+- The three driver policies from 0033 keep Aymen's role check, so a suspended account, or an account with another role, cannot read or change a job as its driver.
+- All 318 database checks pass (ours and Aymen's), and 12 of 13 whole-system journeys (the 13th is the tow gap above).
+
+### 2. Update the live database
+
+**What is live** (according to Aymen's PR #5): 0001–0030, 0035, 0036 and Aymen's `202612…` migrations up to `20261217190000`. Check whether `20261217234500_vehicle_destination_and_position` is live too.
+**What is missing:** `20261217200000`–`20261217200300` (were 0031–0034), `20261217210000_job_vehicle`, `20261217211000_job_ai_summary`, `20261217220000_job_media_follows_job`, and possibly `20261217234500`.
+
 
 **Then apply it.** The keys are in the fork's GitHub settings, so Aymen runs this:
 
 1. Make a backup first: GitHub > Actions > **Cron** > Run workflow. The free Supabase plan has no backups of its own.
-2. GitHub > Actions > **Migrate** > Run workflow with **dry run on**. It must list only the missing migrations and the new one.
+2. GitHub > Actions > **Migrate** > Run workflow with **dry run on**. It must list only the missing migrations above.
 3. Run it again with dry run off.
 4. Supabase dashboard > Authentication > URL Configuration > Redirect URLs: add `callusta://reset-password`.
 5. Check with a test account: sign up, add a vehicle, ask for help.

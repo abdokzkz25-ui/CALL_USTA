@@ -2,7 +2,7 @@
 
 **Date:** 21 October 2026
 **Starting point:** branch `demo/remove-supabase`. Both apps run on in-memory demo data with no database (see README → Demo mode).
-**Relationship to `CALL_USTA-FINAL-PLAN.md`:** that plan covers the business, the phases and the launch gates. This one covers the engineering steps to turn the current demo into a Turkish product driven by AI agents. Its rules still apply: **AI never sets prices, approves anything, assigns jobs or moves money.**
+**Relationship to `docs/product/CALL_USTA-FINAL-PLAN.md`:** that plan covers the business, the phases and the launch gates. This one covers the engineering steps to turn the current demo into a Turkish product driven by AI agents. Its rules still apply: **AI never sets prices, approves anything, assigns jobs or moves money.**
 
 ---
 
@@ -94,4 +94,4 @@ Decide by running the 50-note test on each option and comparing accuracy and cos
 
 1. Transcription service for B1 (options above).
 2. Claude model for B1 (options above).
-3. Whether `CALL_USTA-FINAL-PLAN.md` is formally adopted as the business baseline.
+3. Whether `docs/product/CALL_USTA-FINAL-PLAN.md` is formally adopted as the business baseline.

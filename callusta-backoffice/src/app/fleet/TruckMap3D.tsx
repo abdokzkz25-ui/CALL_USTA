@@ -41,6 +41,7 @@ function popupFor(t: TruckView, text: MapText) {
   line(t.driver, "margin-top:4px");
   line(t.label, `color:${t.color};font-weight:700`);
   line(`${text.lastSeenCap}: ${t.ago} · ${t.place}`, "color:#7a7468;font-size:12px");
+  if (t.destination) line(`${text.destination}: ${t.destination}`);
   if (t.job) line(`${text.activeJob}: ${t.job}`, "margin-top:6px;font-weight:600");
   return box;
 }
@@ -83,6 +84,7 @@ export default function TruckMap3D({ trucks, focusId, onFocus, text }: Props) {
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
 
     map.on("load", () => {
+      if (!trucks.some((t) => t.route)) return; // demo corridors only
       map.addSource("routes", {
         type: "geojson",
         data: {
@@ -219,7 +221,7 @@ export default function TruckMap3D({ trucks, focusId, onFocus, text }: Props) {
           {is3d ? text.view2d : text.view3d}
         </button>
         </span>
-        <span className="rounded-md bg-ink/80 px-2 py-1 text-[11px] font-medium text-white">{text.demoSpeed.replace("{n}", String(SPEEDUP))}</span>
+        {trucks.some((t) => t.route) && <span className="rounded-md bg-ink/80 px-2 py-1 text-[11px] font-medium text-white">{text.demoSpeed.replace("{n}", String(SPEEDUP))}</span>}
         {focusId && (
           <span className="pointer-events-auto flex items-center gap-2 rounded-lg bg-white/95 py-1 pr-1 pl-2.5 text-xs shadow-md ring-1 ring-black/5" aria-live="polite">
             <span className="size-2 animate-pulse rounded-full bg-accent" aria-hidden />

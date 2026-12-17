@@ -11,7 +11,7 @@ the accurate one. Superseded content: the "no self-serve fleet flow exists
 yet" line below, and the old assumption that `/support` (ticket queue,
 lookup, and now also fleet review) lives inside `callusta-backoffice` — that
 whole portal was pulled out Sep 18 to become its own app/line later
-(archived at `/archive/callusta-backoffice-support-portal`, not deleted).
+(archived at `docs/archive/callusta-backoffice-support-portal`, not deleted).
 Until that app exists, fleet review/approve/reject/block is a manual
 Supabase Studio operation using `fleets.status`/`rejection_count`, same as
 every other admin-only action today.

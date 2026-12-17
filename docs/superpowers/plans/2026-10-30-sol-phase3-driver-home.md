@@ -1,7 +1,7 @@
 # Sol Phase 3 — Driver home continuation
 
 Continues the approved `../specs/2026-10-30-sol-redesign-design.md`.
-Visual reference: `design-explorations/sol/index.html`, screen 02.
+Visual reference: `docs/design/explorations/sol/index.html`, screen 02.
 
 ## Recovered stopping point
 

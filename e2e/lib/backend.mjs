@@ -34,7 +34,7 @@ export const SERVICE_KEY = sign({ role: 'service_role' });
 const PLATFORM_SQL = `
 create role anon; create role authenticated; create role service_role bypassrls;
 create schema auth;
-create table auth.users (id uuid primary key, email text unique, raw_user_meta_data jsonb default '{}');
+create table auth.users (id uuid primary key, email text unique, raw_user_meta_data jsonb default '{}', email_confirmed_at timestamptz);
 create function auth.jwt() returns jsonb language sql stable as
   $$select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb$$;
 create function auth.uid() returns uuid language sql stable as $$select (auth.jwt() ->> 'sub')::uuid$$;
@@ -212,7 +212,9 @@ export async function startBackend(migrationsDir, port) {
     const byEmail = (email) => [...users.values()].find((u) => u.email === email.toLowerCase());
     const create = async (email, password, user_metadata) => {
       const u = { id: randomUUID(), email: email.toLowerCase(), password, user_metadata };
-      await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [u.id, u.email, JSON.stringify(u.user_metadata)]);
+      // confirm…@ addresses wait for "Confirm email"; every other one is confirmed at once.
+      await db.query('insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values ($1, $2, $3, $4)',
+        [u.id, u.email, JSON.stringify(u.user_metadata), u.email.startsWith('confirm') ? null : new Date().toISOString()]);
       users.set(u.id, u);
       return u;
     };
@@ -231,7 +233,10 @@ export async function startBackend(migrationsDir, port) {
       const u = url.searchParams.get('grant_type') === 'password'
         ? [...users.values()].find((x) => x.email === body.email.toLowerCase() && x.password === body.password)
         : users.get(String(body.refresh_token).replace('refresh:', ''));
-      return u ? [200, session(u)] : [400, { code: 'invalid_credentials', message: 'Invalid login credentials' }];
+      if (!u) return [400, { code: 'invalid_credentials', message: 'Invalid login credentials' }];
+      // Logging in stands for having clicked the confirmation link (fires the on-confirm triggers).
+      await db.query('update auth.users set email_confirmed_at = now() where id = $1 and email_confirmed_at is null', [u.id]);
+      return [200, session(u)];
     }
     const u = users.get(verify((req.headers.authorization ?? '').replace(/^Bearer /i, ''))?.sub);
     if (!u) return [401, { code: 'bad_jwt', message: 'invalid token' }];

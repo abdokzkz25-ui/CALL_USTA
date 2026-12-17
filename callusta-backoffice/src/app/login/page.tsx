@@ -4,5 +4,5 @@ import { LoginForm } from "./LoginForm";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
-  return <LoginForm lang={await getLang()} live={isSupabaseConfigured()} oauthError={Boolean(error)} />;
+  return <LoginForm lang={await getLang()} live={isSupabaseConfigured()} oauthError={Boolean(error) && error !== "account-suspended"} suspended={error === "account-suspended"} />;
 }

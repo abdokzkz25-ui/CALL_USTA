@@ -1,0 +1,21 @@
+plate,truck_type,make,model,year,depot_name,depot_address,depot_latitude,depot_longitude
+DEMO-TR-001,Heavy truck,Mercedes-Benz,Actros,2018,İçmeler Mahallesi Sample Depot,İçmeler Mahallesi Tuzla İstanbul Türkiye,40.8456867,29.3000382
+DEMO-TR-002,Heavy truck,Volvo,FH,2019,İçmeler Mahallesi Sample Depot,İçmeler Mahallesi Tuzla İstanbul Türkiye,40.8456867,29.3000382
+DEMO-TR-003,Heavy truck,Scania,R-series,2020,İçmeler Mahallesi Sample Depot,İçmeler Mahallesi Tuzla İstanbul Türkiye,40.8456867,29.3000382
+DEMO-TR-004,Semi-trailer truck,MAN,TGX,2021,İçmeler Mahallesi Sample Depot,İçmeler Mahallesi Tuzla İstanbul Türkiye,40.8456867,29.3000382
+DEMO-TR-005,Heavy truck,Mercedes-Benz,Actros,2022,İçmeler Mahallesi Sample Depot,İçmeler Mahallesi Tuzla İstanbul Türkiye,40.8456867,29.3000382
+DEMO-TR-006,Heavy truck,Volvo,FH,2023,Sultan Orhan Mahallesi Sample Depot,Sultan Orhan Mahallesi Gebze Kocaeli Türkiye,40.798081,29.437775
+DEMO-TR-007,Heavy truck,Scania,R-series,2024,Sultan Orhan Mahallesi Sample Depot,Sultan Orhan Mahallesi Gebze Kocaeli Türkiye,40.798081,29.437775
+DEMO-TR-008,Semi-trailer truck,MAN,TGX,2025,Sultan Orhan Mahallesi Sample Depot,Sultan Orhan Mahallesi Gebze Kocaeli Türkiye,40.798081,29.437775
+DEMO-TR-009,Heavy truck,Mercedes-Benz,Actros,2018,Sultan Orhan Mahallesi Sample Depot,Sultan Orhan Mahallesi Gebze Kocaeli Türkiye,40.798081,29.437775
+DEMO-TR-010,Heavy truck,Volvo,FH,2019,Sultan Orhan Mahallesi Sample Depot,Sultan Orhan Mahallesi Gebze Kocaeli Türkiye,40.798081,29.437775
+DEMO-TR-011,Heavy truck,Scania,R-series,2020,Diliskelesi Mahallesi Sample Depot,Diliskelesi Mahallesi Dilovası Kocaeli Türkiye,40.77639,29.52361
+DEMO-TR-012,Semi-trailer truck,MAN,TGX,2021,Diliskelesi Mahallesi Sample Depot,Diliskelesi Mahallesi Dilovası Kocaeli Türkiye,40.77639,29.52361
+DEMO-TR-013,Heavy truck,Mercedes-Benz,Actros,2022,Diliskelesi Mahallesi Sample Depot,Diliskelesi Mahallesi Dilovası Kocaeli Türkiye,40.77639,29.52361
+DEMO-TR-014,Heavy truck,Volvo,FH,2023,Diliskelesi Mahallesi Sample Depot,Diliskelesi Mahallesi Dilovası Kocaeli Türkiye,40.77639,29.52361
+DEMO-TR-015,Heavy truck,Scania,R-series,2024,Diliskelesi Mahallesi Sample Depot,Diliskelesi Mahallesi Dilovası Kocaeli Türkiye,40.77639,29.52361
+DEMO-TR-016,Semi-trailer truck,MAN,TGX,2025,Sanayi Mahallesi Sample Depot,Sanayi Mahallesi İzmit Kocaeli Türkiye,40.744156,29.948034
+DEMO-TR-017,Heavy truck,Mercedes-Benz,Actros,2018,Sanayi Mahallesi Sample Depot,Sanayi Mahallesi İzmit Kocaeli Türkiye,40.744156,29.948034
+DEMO-TR-018,Heavy truck,Volvo,FH,2019,Sanayi Mahallesi Sample Depot,Sanayi Mahallesi İzmit Kocaeli Türkiye,40.744156,29.948034
+DEMO-TR-019,Heavy truck,Scania,R-series,2020,Sanayi Mahallesi Sample Depot,Sanayi Mahallesi İzmit Kocaeli Türkiye,40.744156,29.948034
+DEMO-TR-020,Semi-trailer truck,MAN,TGX,2021,Sanayi Mahallesi Sample Depot,Sanayi Mahallesi İzmit Kocaeli Türkiye,40.744156,29.948034

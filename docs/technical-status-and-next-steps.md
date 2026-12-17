@@ -1,7 +1,7 @@
 # Call Usta — Technical Status & Next Steps
 
 **Prepared:** 2026-09-03
-**Scope:** honest engineering breakdown of both codebases — what's real, what's scripted, what's missing, and the concrete path to a live product. Companion to `SAD.md` (architecture/decisions) and `docs/callusta-roadmap.md` (client-facing version of this same story).
+**Scope:** honest engineering breakdown of both codebases — what's real, what's scripted, what's missing, and the concrete path to a live product. Companion to `docs/architecture/SAD.md` (architecture/decisions) and `docs/callusta-roadmap.md` (client-facing version of this same story).
 
 > **Old. The current status is in [STATUS.md](STATUS.md).** Stale since 2026-09-05; `docs/callusta-technical-blueprint.md` §20 replaced it then. Steps 1-2 below (provision Supabase, real auth) are done; `SupabaseJobsRepository`/`SupabaseMechanicRepository` (Step 2's other half) are also done now — job creation, broadcast pool/claim, quotes (firm, no negotiate), cancellation, chat, ratings are real. Verification review (mentioned under Step 1/§5 below) and Stripe Connect (Step 3) are both deliberately deferred to the end of the build now, not next — see the blueprint's §20 sequencing note. This file is kept for history, not as the current build order.
 
@@ -20,7 +20,7 @@ Neither app talks to the other, and neither talks to a shared backend yet — th
 
 ### 2.1 `callusta-app` (driver/mechanic mobile demo)
 
-**Fully built (per SAD.md §10a):**
+**Fully built (per docs/architecture/SAD.md §10a):**
 - Full onboarding: role select, login/signup (mock — any input accepted), document upload (driver's license / ASE cert) via the real device photo picker, employment-type + fleet declaration, mechanic service-radius + mobile-capable fields.
 - Full driver flow: Home (request creation with category→subcategory picker, photo/video attach, description, blocking-traffic flag) → Matching (real map, haversine ETA) → Quote (accept/negotiate/decline, real renegotiate loop) → FleetApproval (conditional) → Tracking (live map, cancel) → Chat → Payment (3-way fork: card / ComCheck-EFS / fleet net-terms) → Invoice (real PDF via `expo-print`, share sheet, rating).
 - Full mechanic flow: Dashboard → Job (accept/decline, on-site assessment, mobile-vs-shop branch, tow sub-flow) → Tracking (own status stepper) → payout screen.
@@ -78,7 +78,7 @@ Because of ADR-4, this is mechanical, not risky:
 - Write `SupabaseJobsRepository implements JobsRepository` against the Step 0 schema.
 - Swap the single line `export const jobsRepository: JobsRepository = new FixtureJobsRepository();` to the new class.
 - Every screen keeps working unchanged — this was the entire point of the interface boundary.
-- Real-time bits (live mechanic location on Matching/Tracking) become Supabase Realtime (Postgres changes) or a dedicated `locations` table polled/subscribed — SAD originally scoped this as Firebase Realtime DB, but since the backoffice already committed to Supabase (not Firebase), the pragmatic call is **stay on Supabase for consistency** — one managed backend, not two. Flag this as a decision to confirm, not something already decided in SAD.md (SAD §6 still names Firebase as the backend recommendation, written before `callusta-backoffice` existed and committed to Supabase).
+- Real-time bits (live mechanic location on Matching/Tracking) become Supabase Realtime (Postgres changes) or a dedicated `locations` table polled/subscribed — SAD originally scoped this as Firebase Realtime DB, but since the backoffice already committed to Supabase (not Firebase), the pragmatic call is **stay on Supabase for consistency** — one managed backend, not two. Flag this as a decision to confirm, not something already decided in docs/architecture/SAD.md (SAD §6 still names Firebase as the backend recommendation, written before `callusta-backoffice` existed and committed to Supabase).
 
 ### Step 3 — Payments (Stripe Connect, ADR-3/6/7)
 Nothing exists yet. In order:

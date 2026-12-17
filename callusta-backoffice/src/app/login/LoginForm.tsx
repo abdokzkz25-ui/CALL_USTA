@@ -8,7 +8,7 @@ import { PasswordField } from "@/components/PasswordField";
 import { AUTH_DICT } from "../auth-i18n";
 import type { Lang } from "../landing-i18n";
 
-export function LoginForm({ lang, live, oauthError }: { lang: Lang; live: boolean; oauthError: boolean }) {
+export function LoginForm({ lang, live, oauthError, suspended }: { lang: Lang; live: boolean; oauthError: boolean; suspended: boolean }) {
   const t = AUTH_DICT[lang];
   const [state, formAction, pending] = useActionState<{ error: string | null }, FormData>(
     signIn,
@@ -18,6 +18,7 @@ export function LoginForm({ lang, live, oauthError }: { lang: Lang; live: boolea
   return (
     <AuthShell lang={lang} next="/login">
       <AuthTitle title={t.login.title}>{t.login.sub}</AuthTitle>
+      {suspended && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{t.login.suspended}</p>}
       {live ? (
         <>
           <a href="/auth/google" className="btn-ghost mb-4 w-full py-3 text-center">{t.google}</a>

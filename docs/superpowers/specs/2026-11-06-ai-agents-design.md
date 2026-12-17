@@ -3,7 +3,7 @@
 **Date:** 2026-11-06
 **Status:** draft for founder review
 **Scope:** the first three AI agents: driver voice intake, mechanic voice-to-quote and driver job-status assistant. Also covers the shared agent backbone they all run on.
-**Parent documents:** `CALL_USTA-FINAL-PLAN.md` §7 (agent rollout, rules), `CALL_USTA-TURKEY-AI-PLAN.md` Part B, `../../turkey-plan/r-agents.md`, `../../turkey-plan/r-app-reviews.md`, `docs/turkey/DECISIONS.md`.
+**Parent documents:** `docs/product/CALL_USTA-FINAL-PLAN.md` §7 (agent rollout, rules), `docs/product/CALL_USTA-TURKEY-AI-PLAN.md` Part B, `../../turkey-plan/r-agents.md`, `../../turkey-plan/r-app-reviews.md`, `docs/turkey/DECISIONS.md`.
 
 ---
 

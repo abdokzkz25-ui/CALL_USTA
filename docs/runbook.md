@@ -2,6 +2,12 @@
 
 Free-tier stack: Supabase (Frankfurt), Cloudflare Workers, Groq. Run SQL in the Supabase SQL editor or `supabase db query`.
 
+## First Cloudflare deployment
+
+The initial Worker config reads only `NEXT_PUBLIC_*` settings from the ignored local `.env.local`. It explicitly disables demo and AI features and does not bind the Supabase service-role key, Groq key, or push webhook secret. Keep those server-only credentials out of the Worker until their features are approved and configured.
+
+The Worker was deployed to `https://call-usta-backoffice.callusta.workers.dev` on 2026-12-16. The live smoke test verified `/login` and `/signup` return 200, unauthenticated `/fleet` redirects to `/login`, and the disabled agents endpoint returns 503. This is a real Supabase build (`NEXT_PUBLIC_DEMO=0`), so `/signup` is active; the demo-only 404 check does not apply. Supabase Auth URL Configuration was verified on 2026-12-16: Site URL is the Worker URL; allowed redirects include `http://localhost:3000/auth/callback`, the Worker `/auth/callback`, and the Worker `/auth/callback?next=/reset-password`. The Google OAuth request uses `https://kpsvgvwamfhzhqbyflvd.supabase.co/auth/v1/callback`; verify that exact URI in the Google Cloud Web OAuth client. The `workers.dev` endpoint is public; application access relies on Supabase Auth. Migrations corresponding to local `0029`–`0034` were applied to production on 2026-12-17 before the backup restore drill; complete and document that drill before further production schema changes.
+
 ## Supabase paused (7 days idle)
 
 Symptoms: every API call fails, login fails, health check red.
@@ -52,9 +58,9 @@ Expect `agent_runs_retention`, `rate_limits_cleanup`, `domain_events_cleanup`, `
 
 ### Secrets the owner must add
 
-GitHub, Settings, Secrets and variables, Actions, New repository secret:
-- `BACKUP_PASSPHRASE`: a long random passphrase (e.g. `openssl rand -base64 32`). Store a copy in your password manager: without it the backups cannot be decrypted. Rotating it makes older artifacts need the old value.
-- `SUPABASE_ANON_KEY`: the project's public anon key (same value as `NEXT_PUBLIC_SUPABASE_ANON_KEY`). Used by the keep-alive. The `SUPABASE_SERVICE_ROLE_KEY` secret is no longer used by `cron.yml`; delete it from GitHub if nothing else needs it.
+GitHub, Settings, Secrets and variables, Actions:
+- `BACKUP_PASSPHRASE` is the remaining required secret. Generate a long random passphrase (e.g. `openssl rand -base64 32`) locally and save a copy in your password manager; without it the backups cannot be decrypted. Rotating it makes older artifacts need the old value.
+- `SUPABASE_ANON_KEY`, `SUPABASE_ACCESS_TOKEN`, and `SUPABASE_DB_PASSWORD` are already configured. The `SUPABASE_SERVICE_ROLE_KEY` secret is not used by `cron.yml`; delete it only if no other workflow needs it.
 
 ## Restore drill
 
@@ -78,8 +84,9 @@ psql "$DB" -v ON_ERROR_STOP=1 -f schema.sql
 
 ## Push notifications (P2-05)
 Mobile registers an Expo push token into `public.push_tokens` after sign-in (physical device only). `POST /api/push` on the backoffice fans a message out to the Expo push API.
-1. Apply migrations `0029_push_tokens.sql` and `0030_phase2_hardening.sql` (the latter enables `pg_net` and adds AFTER triggers on `jobs` status changes and `quotes` inserts that call `/api/push`).
-2. Backoffice env (Vercel/host): `PUSH_WEBHOOK_SECRET` (long random string), plus the already-set `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Without all three the route answers 503. Never prefix the secret or service key with `NEXT_PUBLIC_`.
+**Production status:** migrations `0029` and `0030` are already applied. The backup restore drill remains outstanding; complete it before any further production schema changes. Migration `0029` adds push tokens; migration `0030` adds phase-2 hardening.
+1. Confirm the hosted database migration history lists `push_tokens` and `phase2_hardening` before enabling the push producer (both were applied on 2026-12-17).
+2. Configure the Cloudflare Worker environment: `PUSH_WEBHOOK_SECRET` (long random string), plus `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Without all three the route answers 503. Never prefix the secret or service key with `NEXT_PUBLIC_`.
 3. Request contract: header `x-push-secret: <PUSH_WEBHOOK_SECRET>`, JSON body `{"user_ids":[uuid,...<=100],"title":"..","body":"..","data":{"jobId":".."}}`. Tokens Expo reports as `DeviceNotRegistered` are deleted.
 4. Owner action: add two Vault secrets (Dashboard, Project Settings, Vault, or SQL `select vault.create_secret('<value>', 'push_url');`): `push_url` = `https://<backoffice-host>/api/push`, `push_secret` = the same value as `PUSH_WEBHOOK_SECRET`. If either is missing (or `pg_net` is off) the triggers do nothing and never block the write; failures only log a warning.
 5. Mobile: a real push needs an EAS dev/production build (Expo Go does not receive remote pushes on Android SDK 53+). Android also needs FCM credentials uploaded to EAS (`eas credentials`).

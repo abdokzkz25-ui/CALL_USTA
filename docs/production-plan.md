@@ -1,14 +1,23 @@
 # Usta Çağır: Production Plan (2026-12-13)
 
 This plan was written after the analysis and research done on 2026-12-10 and 2026-12-13.
-Status: **draft. The owner must approve it before any code changes.**
+Status: **implementation in progress.** Current rollout status is summarized below; architecture and deployment choices are being recorded as they are confirmed.
+
+### Current rollout status (2026-12-17)
+
+- **#1:** PR #4 is merged.
+- **#2:** the hosted backup restore drill is still outstanding; `BACKUP_PASSPHRASE` was missing at last check. On 2026-12-17, at the owner's explicit direction, migrations `0029`–`0034` were applied sequentially to production through Supabase MCP. This bypassed the prior backup gate; complete and document the restore drill before further production schema changes.
+- **#3:** public-demo safeguards are complete and validated.
+- **#4:** Cloudflare is selected and authenticated, and `callusta.workers.dev` is confirmed. The Worker `https://call-usta-backoffice.callusta.workers.dev` was deployed on 2026-12-16 after a successful `cf deploy --dry-run`. Live smoke checks returned `/login` 200, `/signup` 200, redirected unauthenticated `/fleet` to `/login`, and confirmed `POST /api/agents/intake` returns 503 while agents are disabled. The deployment only binds the public Supabase URL and publishable key; no service-role, Groq, or push secret was deployed. Supabase Auth Site URL and its three redirect URLs were verified in the Dashboard; Google is enabled as a Supabase provider. The live OAuth initiation reached Google with the expected Supabase callback URI, but the Google Cloud client's authorized-URI setting and a complete sign-in remain unverified.
+- **#5:** migrations `0029`–`0034` are applied in production. Hosted schema checks confirmed push token RLS, phase-2 RPCs/triggers, towing membership/truck schema, atomic claim/assignment RPCs, and the admin fleet-review column/policy. Migration `0034` preserves the existing `claim_job` tow path through the new assignment guard. Push delivery is not configured until the Worker endpoint and matching Vault secrets are added. The admin UI code is local and has not been deployed.
+
+The basic hosted route smoke test passed; authentication and Google sign-in still need an end-to-end check. `workers.dev` is public and intended for personal or hobby projects rather than business-critical production. Production schema is now at the timestamped migration corresponding to local `0034`; local migration filenames match Supabase history before running `supabase db push`.
 
 ## 0. Where we are
 
-- The current branch `Aymen-USTA` is a **demo build**. Commit `1232e4a` (2026-10-21) removed Supabase. Both apps now run on in-memory data, with fake login and a fake session cookie.
-- The old Supabase project was not ours. **There is no backend project.**
-- The 24 migrations in `callusta-backoffice/supabase/migrations` are still valid. The `main` branch still has the old Supabase client code, which we can reuse.
-- Builds, type checks and lint all pass. Turkish UI text is complete (573 keys in each language).
+- The original planning baseline was the demo commit `1232e4a` (2026-10-21), which removed Supabase. That is no longer the deployed backoffice state.
+- The project uses Supabase with migrations `0001`–`0028` plus timestamped MCP migrations corresponding to local `0029`–`0034` applied.
+- The backoffice uses real Supabase auth and is deployed to the Cloudflare Worker listed above. The separate public-demo mode remains opt-in.
 
 ## 1. Architecture decision
 
@@ -114,7 +123,7 @@ When a user's quota runs out, the agent routes return `{status:"fallback",reason
 
 | Need | Pick | Free limit / catch |
 |---|---|---|
-| Web + BFF hosting | **Cloudflare Workers via OpenNext** | Commercial use is OK, no cold starts. Workers Free: 100,000 requests per day, 10 ms CPU per request, and a 64 MiB uncompressed bundle limit with no compressed limit (verified 2026-12-13). Test the build first. **Fallback: Render free** (Frankfurt). It sleeps after 15 minutes idle; UptimeRobot can ping it to keep it awake. Vercel Hobby is **non-commercial**, so use it for previews only. |
+| Web + BFF hosting | **Cloudflare Workers, initial target `workers.dev`** | Owner chose Cloudflare and no custom-domain purchase. The `workers.dev` URL is public by default and Cloudflare describes it for personal/hobby, non-business-critical sites; confirm suitability before commercial production. Cloudflare currently recommends vinext (beta) for Next.js; run its compatibility check first, with OpenNext as fallback if vinext is incompatible. Recheck Workers limits and commercial-use terms before launch. |
 | Database / auth / storage | Supabase Free, **Frankfurt** | 500 MB database, 50k monthly active users, 1 GB storage, 5 GB egress, about 200 Realtime connections. It **pauses after 7 days idle** and has **no backups**. Fix both with a GitHub Actions keep-alive and a `pg_dump` cron. Move to Pro ($25/month) when Realtime connections or backups start to matter. |
 | Auth email | Resend, used as SMTP in Supabase | 3,000 emails per month, 100 per day |
 | Login | Google OAuth + email. Apple sign-in later, when iOS ships. | Free. SMS OTP through Netgsm comes later, because each SMS costs money and it needs a company. |
@@ -123,20 +132,20 @@ When a user's quota runs out, the agent routes return `{status:"fallback",reason
 | Errors / analytics / uptime | Sentry Developer, PostHog (EU), UptimeRobot | Free |
 | CI/CD | GitHub Actions | Linux runners only |
 | Payments | **Cash on site at launch.** Later, iyzico Pazaryeri (sub-merchant). | Stripe does not support Turkish merchants. iyzico needs a şahıs or limited şirket. |
-| Domain | Cloudflare Registrar (.com) + free DNS and SSL | About $10 per year |
+| Domain | No custom domain for initial hosted testing; use the account's `workers.dev` subdomain | No domain purchase; URL is public unless protected |
 
 **Cost:**
-- At launch: about **$0 per month**, plus about $10 per year for the domain.
+- For initial hosting: target **$0 per month** on Cloudflare Free, with no custom-domain purchase. Verify current limits and suitability before commercial production.
 - At about 1,000 users: $0–25 per month. The first upgrade will be Supabase Pro.
 - Later, for the stores: Apple $99 per year, Google Play $25 one-time.
 
 ## 5. CI/CD
 
-`.github/workflows/ci.yml` runs on pull requests and on pushes to main:
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main`, `Aymen-USTA` (the default branch), and feature branches. The `Aymen-USTA` push-trigger change is local and must be merged before relying on CI for direct pushes there.
 1. `npm ci`, then lint, then `tsc --noEmit`, then build, for both apps.
-2. The web app deploys through Cloudflare (Workers Builds with Git integration, or `wrangler deploy`). Pull requests get preview versions.
-3. A `migrate` job runs only on main and needs manual approval in the `production` environment. It runs `supabase link` and `supabase db push`.
-4. `cron.yml` runs weekly. It runs a Supabase keep-alive query and a `pg_dump`, which is saved to a private artifact or R2.
+2. The backoffice Worker is deployed at `https://call-usta-backoffice.callusta.workers.dev`. The vinext Worker build and normal Next.js build, tests, lint, and typecheck passed. Basic live route checks passed; a complete user sign-in remains to be verified.
+3. The `migrate` workflow is manually dispatched against the selected branch and needs approval in the `production` environment. It runs `supabase link` and `supabase db push`.
+4. `cron.yml` is present on the default branch and runs weekly. It performs a Supabase keep-alive query and an encrypted logical backup uploaded as a private GitHub Actions artifact. The backup remains blocked until `BACKUP_PASSPHRASE` is configured.
 5. Mobile builds come later, using EAS or `eas build --local`.
 
 ## 6. Execution order
@@ -152,21 +161,20 @@ When a user's quota runs out, the agent routes return `{status:"fallback",reason
 
 **Now (Phase 1, all free):**
 1. **Supabase**:
-   - Create the project in **Frankfurt (eu-central-1)**.
-   - Send: project URL, anon key, project ref, DB password, and a personal access token (for the CLI and CI), or authorize the Supabase connector in claude.ai.
-   - Give the service-role key only as a server or CI secret.
+   - The project URL and public anon key are already in the ignored local `.env.local`; do not paste keys or tokens into chat.
+   - Keep the service-role key server-only. It is intentionally not included in the initial Worker configuration.
+   - Verified in Supabase Auth URL Configuration on 2026-12-16: Site URL `https://call-usta-backoffice.callusta.workers.dev`; allowed redirects `http://localhost:3000/auth/callback`, `https://call-usta-backoffice.callusta.workers.dev/auth/callback`, and `https://call-usta-backoffice.callusta.workers.dev/auth/callback?next=/reset-password`. The account root `https://callusta.workers.dev` is not the deployed Worker host. Separately verify in Google Cloud Console that the Web OAuth client allows `https://kpsvgvwamfhzhqbyflvd.supabase.co/auth/v1/callback`; Supabase provider enablement does not confirm this Google-side setting.
 2. **Google Cloud**:
-   - Set up the OAuth consent screen (in Production mode).
-   - Create a **Web OAuth client**. Its redirect URI is `https://<ref>.supabase.co/auth/v1/callback`.
-   - Send the client ID and secret.
+   - Supabase's Google provider is enabled and the live OAuth start redirects to Google. Verify in the Web OAuth client that the authorized redirect URI is exactly `https://kpsvgvwamfhzhqbyflvd.supabase.co/auth/v1/callback`.
+   - Keep the OAuth client secret in Supabase/provider settings; never paste it into chat.
 3. **Cloudflare**:
-   - An account and a domain.
-   - An API token (Workers edit) and the account ID.
-4. **Resend**: an API key, with the sending domain verified (SPF/DKIM).
-5. **Groq**: the existing key is fine. **Rotate it** if `.env.local` was ever shared.
-6. **GitHub**: add the secrets above to the repo `AYMENsl25/CALL_USTA` (I will list exact names in the workflow).
+   - The account and CLI are already authenticated; the account's `workers.dev` subdomain is `callusta.workers.dev`. The deployed Worker hostname includes its configured name (`call-usta-backoffice.callusta.workers.dev`); no API token is needed.
+   - No custom domain is planned for the initial hosted test.
+4. **Resend**: deferred. Resend requires a verified sending domain; decide whether Supabase's default Auth email sender is acceptable for initial testing without buying a domain.
+5. **Groq**: the key is present locally but is intentionally not sent to Cloudflare; AI routes are disabled for the first deployment.
+6. **GitHub**: add `BACKUP_PASSPHRASE` to Actions secrets for `AYMENsl25/CALL_USTA`. Generate it locally (for example `openssl rand -base64 32`) and save it in a password manager; do not paste it into chat. The anon key, access token, and database password are already configured.
 7. **Decisions**:
-   - The domain name.
+   - Confirm `workers.dev` is acceptable for initial testing; revisit before business-critical or commercial production.
    - The bundle ID (for example `com.ustacagir.app`).
    - Confirm "cash on site" for launch.
 

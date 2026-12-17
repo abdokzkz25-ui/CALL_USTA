@@ -22,6 +22,7 @@ export type TruckView = {
   stale: boolean;
   job: string | null;
   model: string | null;
+  destination: string | null;
   route: RouteId | null; // set for moving trucks: the 3D map animates them along it
   progress: number | null;
   dir: 1 | -1;
@@ -74,6 +75,7 @@ export default function FleetLive({ trucks, text }: { trucks: TruckView[]; text:
                 <span className={`block text-xs ${t.stale ? "font-semibold text-red-700" : "text-muted"}`}>
                   {t.stale ? "⚠ " : ""}{text.lastSeen} {t.ago} · {t.place}
                 </span>
+                {t.destination && <span className="block truncate text-xs text-muted">{text.destination}: {t.destination}</span>}
                 {t.job && <span className="mt-0.5 block truncate text-xs text-ink/80">{t.job}</span>}
               </span>
             </button>

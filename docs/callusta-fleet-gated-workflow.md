@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-09-07
 **Status:** drafted from a discussion with the client's own "towing" question, worked through with [Abdulrhman]; not yet confirmed back to the client, not yet built.
-**Amends:** `docs/callusta-technical-blueprint.md` §20 (adds a new priority item — see "Where this fits" below) and the Aug 29 scope amendment in `SAD.md` (the range/quote gates described there as driver-only now get a fleet-manager branch for fleet-sponsored jobs; independent-driver behavior is unchanged throughout this document).
+**Amends:** `docs/callusta-technical-blueprint.md` §20 (adds a new priority item — see "Where this fits" below) and the Aug 29 scope amendment in `docs/architecture/SAD.md` (the range/quote gates described there as driver-only now get a fleet-manager branch for fleet-sponsored jobs; independent-driver behavior is unchanged throughout this document).
 **Scope:** fleet-sponsored jobs only. An independent (owner-operator) driver's flow is **not** touched by anything in this document — they keep approving their own requests exactly as today.
 
 ---
@@ -126,7 +126,7 @@ Whenever a fleet manager declines — range, firm price, or tow price — the dr
 | New job column | `request_type: 'repair' \| 'tow_direct'` | new migration |
 | Approval audit | `range_approved_by`/`quote_approved_by` (fleet manager user id) + timestamps + `fleet_decision_reason` (free text, shown to driver per §6) | new migration |
 | `acceptRange`/`declineRange` | Currently unconditionally the driver's call (`MatchingScreen.tsx`) — needs a role/`fleet_id` check routing fleet-sponsored jobs to a fleet-manager action instead | `callusta-app` |
-| Quote gate | Remove the `fleetApprovalThreshold` conditional — fires for every fleet job, not just above-threshold ones | `callusta-app`, `SAD.md` §7 data model |
+| Quote gate | Remove the `fleetApprovalThreshold` conditional — fires for every fleet job, not just above-threshold ones | `callusta-app`, `docs/architecture/SAD.md` §7 data model |
 | Fleet RLS/queue | `0009_fleet_approval_write.sql`'s policy only covers `status in ('quoted', 'fleet_approval_pending')` — needs a matching policy + dashboard queue row for the new range-approval and tow-price statuses | `callusta-backoffice` |
 | `MechanicJobScreen` | New first-stage branch for `request_type = 'tow_direct'`: skip assessment/range, go straight to a firm tow-quote form | `callusta-app` |
 | Home screen | New "can it move?" question ahead of category picker | `callusta-app` |

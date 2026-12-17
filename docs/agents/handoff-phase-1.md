@@ -7,7 +7,7 @@
 
 **Status:**
 - **The code is done.** CI passes: backoffice, app, security, and migrations with pgTAP (71/71).
-- **Live database:** Supabase `kpsvgvwamfhzhqbyflvd` (Frankfurt) has migrations **0001–0028** applied and checked.
+- **Live database update (2026-12-17):** Supabase `kpsvgvwamfhzhqbyflvd` (Frankfurt) now also has timestamped MCP migrations corresponding to local `0029`–`0034` applied. The hosted backup restore drill remains outstanding; this migration batch was applied at the owner's explicit direction before that drill. Local files are timestamped to match the hosted migration history.
 - **Still open:** the owner actions listed below.
 
 ## Done
@@ -26,8 +26,8 @@
 ## Decisions
 - **Login:** Google is the main login. Email login uses Supabase's default SMTP, which is rate-limited, until Resend has a domain.
 - **Roles on the web:** the back office is for fleet managers, support and admins. Drivers, mechanics and towing companies land on `/no-access` on the web; they use the app (Phase 2).
-- **Migrations:** they are applied only through CI tags. 0001–0028 are applied, so **never edit an applied migration**: add 0029 or later instead.
-- **Demo builds:** `NEXT_PUBLIC_DEMO=1` is allowed only in CI and demo builds, never in production.
+- **Migrations:** do not edit applied migrations. Use new timestamped migrations and the CI workflow for future schema changes. The 2026-12-17 `0029`–`0034` batch was applied directly through Supabase MCP at the owner's direction.
+- **Demo builds:** `NEXT_PUBLIC_DEMO=1` is allowed only in CI or an isolated public showcase deployment with synthetic data, no Supabase credentials, and a server-only `DEMO_SESSION_SECRET`; never enable it on the production app.
 - **Research:** both notes are in Obsidian `Research/`. The marketplace legal facts are **mostly unverified**.
 
 ## Open (owner)
@@ -42,7 +42,7 @@
 
 ## Open (tech, carried forward)
 - **Fleet dashboard gaps:** there are no truck positions or plates a fleet manager can read, and no geocoded job location. Phase 1.5 covers this.
-- **Towing:** a towing company is a single user today, and the tow claim is a direct RLS update rather than an atomic RPC. These are T-01 and T-02.
+- **Towing:** migration `0031` adds towing membership, trucks, RLS and job assignment columns; migration `0032` adds owner-only atomic tow claim/driver-assignment RPCs and assignment-write guards. Two-company pgTAP and 20-way concurrency coverage are in CI, but local database tests remain pending Docker Desktop's Linux engine.
 - **Anonymous `/hesap` form:** only a global hourly cap. Add Turnstile or an edge per-IP limit at deploy.
 - **CI:** pin actions to SHAs. Node 20 actions show deprecation warnings.
 - **Static Turkish copy:** the `/hesap` form still has hardcoded Turkish copy, which is not in i18n yet.

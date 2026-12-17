@@ -74,4 +74,4 @@ git push -u origin feat/production-rewire   # CI runs on feat/**
 # make backoffice, app and security required checks on main
 # if the repo belongs to an org: add the GITLEAKS_LICENSE secret
 ```
-Phase 1 needs the credentials in plan §7: Supabase (Frankfurt), Google OAuth, Cloudflare, Resend, and the decisions on the domain name and bundle ID.
+Phase 1 needs Supabase (Frankfurt), Google OAuth, Cloudflare, Resend, and the bundle ID from plan §7. Cloudflare `workers.dev` is selected for initial testing; no custom domain is planned. The owner authenticates the locally installed `cf` CLI without sharing credentials in chat.

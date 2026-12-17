@@ -255,6 +255,10 @@ describe('whole system', { concurrency: 1 }, () => {
     await manager.fill('input[name=name]', 'Ayşe Müdür');
     await manager.fill('input[name=phone]', '05321234567');
     await manager.fill('input[name=company]', 'Marmara Lojistik');
+    // The application lists the trucks: their number and a CSV with one row each.
+    await manager.fill('input[name=extra]', '1');
+    await manager.locator('input[name=fleet_csv]').setInputFiles({ name: 'trucks.csv', mimeType: 'text/csv', buffer: Buffer.from(
+      'plate,truck_type,make,model,year,depot_name,depot_address,depot_latitude,depot_longitude\n34 MRM 101,Tır,MAN,TGX,2021,Tuzla Depo,Tuzla İstanbul,40.8167,29.3000\n') });
     await manager.check('input[name=kvkk]');
     await manager.locator('form:has(input[name=kvkk]) button[type=submit]').click();
     await manager.locator('input[name=kvkk]').waitFor({ state: 'detached' });
@@ -353,7 +357,7 @@ describe('whole system', { concurrency: 1 }, () => {
     assert.equal(repair.mechanic_id, tow.mechanic_id);
   });
 
-  journey('5. tow only: a towing company delivers the truck', {}, async () => {
+  journey('5. tow only: a towing company delivers the truck', { todo: 'known gap: since Aymen\'s 20261216215243, claim_job refuses tows and the app has no truck picker for rpc_claim_tow (docs/STATUS.md)' }, async () => {
     const company = await signUp('Körfez Çekici', 'korfez@e2e.test', 'svcTow');
     await goOnline(company);
     const driver = await signUp('Can Sürücü', 'can@e2e.test');

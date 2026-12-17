@@ -2,6 +2,8 @@
 
 Written 2026-12-14 by the Planner, from two research notes in Obsidian `Usta Cagir/Research/` dated 2026-12-14. Status: **draft. The owner must approve it, and answer the questions in §5.**
 
+**Rollout status (2026-12-17):** T-01 and T-02 are applied in production as timestamped Supabase migrations corresponding to local `0031` and `0032`. Migration `0034` preserves the app's atomic tow-claim RPC path through the assignment guard. T-03 has pgTAP and 20-way concurrency coverage in CI; local verification passed all 136 pgTAP tests and the concurrency test produced exactly one winner. Migrations corresponding to `0029`–`0034` were applied sequentially on 2026-12-17 at the owner's direction; the backup restore drill is still outstanding. Local migration files use the timestamp versions recorded by Supabase to prevent reapplication.
+
 Two facts from the code shape this plan:
 - **A towing company is one user.** The rule `jobs.towing_company_id = auth.uid()` (migrations 0011 and 0021) only works for the owner, so letting the company's drivers see jobs needs a membership table.
 - **Claiming a tow is a direct UPDATE allowed by a security rule** (0021), not the atomic RPC that the production plan requires. Phase 1.5 fixes this.
@@ -96,9 +98,9 @@ Every card also has to pass these checks:
 
 | Card | Task | Runs |
 |---|---|---|
-| T-01 | Migration 0028: towing tables, membership helper and the new job columns | first |
-| T-02 | `rpc_claim_tow` and `rpc_assign_tow_driver`, and remove the direct-update claim rule. Exactly 1 winner out of 20 simultaneous claims. | after T-01 |
-| T-03 | Security and concurrency tests, blocking in CI | after T-02 |
+| T-01 | Migration 0031: towing tables, membership helper and the new job columns | implemented |
+| T-02 | `rpc_claim_tow` and `rpc_assign_tow_driver`, remove the direct-update claim rule, and guard assignment writes. Exactly 1 winner out of 20 simultaneous claims. | implemented; migration 0032 |
+| T-03 | Two-company pgTAP isolation and 20-way concurrency tests, blocking in CI | added; local pgTAP and concurrency runs passed |
 | T-04 | `company-docs` storage, document expiry events, admin verification | with T-05 |
 | T-05 | `/towing` dashboard: layout and live job queue (Turkish and English) | with T-04 |
 | T-06 | Trucks and driver invitations | after T-05 |

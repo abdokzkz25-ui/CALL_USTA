@@ -66,7 +66,7 @@ Read-only context reviewed: src/theme.ts; HomeScreen.tsx, WelcomeScreen.tsx, Mat
 
 ## Verification and limits
 
-- Both deliverables were written only inside design-explorations/astra/. Neither application directory was modified.
+- Both deliverables were written only inside docs/design/explorations/astra/. Neither application directory was modified.
 - Read-back checks confirm one inline script, no external script tags, exact logo path ../reference/logo-tr.png, six phone declarations, eight problem categories and eight timeline stages.
 - Contrast ratios were calculated from the literal palette values.
 - The terminal helper failed to start and computer / browser access was unavailable. The files were created through the available local filesystem runtime. A real-browser render or interaction test could not be run; layout and interaction paths were reviewed from source. This is ready for browser review, not a browser-tested build.

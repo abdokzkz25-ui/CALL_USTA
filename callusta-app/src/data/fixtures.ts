@@ -1,4 +1,4 @@
-// Scripted demo data — kept consistent with wireframes/*.dc.html so the
+// Scripted demo data — kept consistent with docs/design/wireframes/*.dc.html so the
 // pitch deck and the running app tell the same story.
 
 import { IssueCategoryId } from './issues';

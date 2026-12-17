@@ -1,5 +1,5 @@
 // Shared design tokens — kept in sync with the wireframe canvas
-// (wireframes/*.dc.html) so the running app matches the pitch deck.
+// (docs/design/wireframes/*.dc.html) so the running app matches the pitch deck.
 export const colors = {
   ink: '#201d18',
   paper: '#faf8f3',
