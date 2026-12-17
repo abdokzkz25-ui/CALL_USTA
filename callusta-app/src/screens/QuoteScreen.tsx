@@ -1,13 +1,13 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, Card, PrimaryButton, OutlineButton } from '../components/ui';
 import { Bolt, Camera, ChatBubble } from '../components/Icon';
 import { Rise, useCountUp } from '../components/Motion';
 import { colors } from '../theme';
 import { jobsRepository, QuoteView } from '../data/jobsRepository';
-import { lineItemI18nKey } from '../data/fixtures';
+import { currentRequest, lineItemI18nKey } from '../data/fixtures';
 import { describeIssue } from '../data/issues';
 import { CancelSheet } from '../components/CancelSheet';
 import { notify } from '../components/Toast';
@@ -111,13 +111,13 @@ export default function QuoteScreen({ navigation }: Props) {
   if (!quote || !issue) {
     return (
       <Screen navigation={navigation}>
-        <TopBar title={t('quote.title')} onBack={() => navigation.goBack()} />
+        <TopBar title={t('quote.waitingTitle')} onBack={() => navigation.goBack()} />
         <View style={styles.center}>
           <ActivityIndicator color={colors.accentDark} />
           <Text style={[styles.muted, { marginTop: 10 }]}>
             {dropoffAddress != null
               ? t('quote.beingTowed', { address: dropoffAddress ? ` (${dropoffAddress})` : '' })
-              : `${t('quote.title')}…`}
+              : t('quote.waitingBody')}
           </Text>
         </View>
       </Screen>
@@ -145,9 +145,13 @@ export default function QuoteScreen({ navigation }: Props) {
             <Text style={styles.issueTitle}>{issue.summary}</Text>
           </View>
           <View style={[styles.row, isRTL && styles.rowReverse, { marginTop: 10 }]}>
-            <View style={styles.thumb}>
-              <Camera size={20} />
-            </View>
+            {currentRequest.photoUri ? (
+              <Image source={{ uri: currentRequest.photoUri }} style={styles.thumb} />
+            ) : (
+              <View style={styles.thumb}>
+                <Camera size={20} />
+              </View>
+            )}
             <Text style={styles.muted}>{t('quote.fromRequest')}</Text>
           </View>
         </Card></Rise>
@@ -160,7 +164,7 @@ export default function QuoteScreen({ navigation }: Props) {
             </Rise>
           ))}
           <View style={styles.total}>
-            <Text style={styles.totalText}>{t('quote.estimatedTotal')}</Text>
+            <Text style={styles.totalText}>{t('quote.total')}</Text>
             <Text style={styles.totalText}>{formatTRY(totalShown)}</Text>
           </View>
           <Text style={[styles.muted, { marginTop: 6 }]}>{t('quote.priceNote')}</Text>
