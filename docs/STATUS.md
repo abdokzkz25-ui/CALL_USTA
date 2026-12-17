@@ -6,7 +6,7 @@
 
 - The phone app, the website and the database rules work together in our tests: 13 of 13 full journeys.
 - Aymen's website is live at https://call-usta-backoffice.callusta.workers.dev, built from Aymen's branch, with real login.
-- **The phone app is not ready for real users yet.** The live database is missing six of our migrations, and no phone build has been tested.
+- **The phone app is not ready for real users yet.** The live database is missing seven of our migrations, and no phone build has been tested.
 - Do these next, in order: [1. join the two code lines](#1-join-our-main-with-aymens-branch), [2. update the live database](#2-update-the-live-database), [3. build the phone app](#3-build-the-phone-app-and-test-google-login).
 
 ---
@@ -25,7 +25,7 @@
 - Fleet managers approve or decline both prices on the website.
 - The database enforces the rules: a price cannot change after it is sent, work cannot start before the price is accepted, and only the driver of a finished job can review it.
 
-### Bugs fixed in PR #20
+### Bugs fixed on 17 December
 | Problem | Now |
 |---|---|
 | `main` did not install or build (maplibre-gl 6) | Back to version 5 |
@@ -34,15 +34,18 @@
 | Closing the app returned to the welcome screen and lost the open job | It reopens on the running job |
 | Repair history and recent payments showed made-up jobs | They show real jobs |
 | The fleet dashboard never showed plates | It does |
+| The usta never saw the breakdown photo: it was readable only after taking the job, but asked for before | The photo follows the job, is larger, and opens full screen |
+| The demo menu button showed for real accounts | Hidden |
+| The final price was called an estimate that may change | Called the final price |
 
 ### How it is tested
 | What | Result |
 |---|---|
 | Whole system: real app + website + database rules (`e2e/`) | 13 of 13 |
-| Database rules (pgTAP) | 208 checks |
+| Database rules (pgTAP) | 217 checks |
 | App and website: tests, types, lint, build | Pass in CI |
 
-**Not tested:** a real phone, Google's own login window, push notifications, photo upload, and this version against the live database.
+**Not tested:** a real phone, Google's own login window, push notifications, and this version against the live database.
 
 ---
 
@@ -72,7 +75,7 @@ Do step 2 in the same pull request, because the migrations only run together aft
 ### 2. Update the live database
 
 **What is live** (according to PR #5): 0001–0030, 0035, 0036 and Aymen's seven `202612…` migrations.
-**What is missing:** 0031, 0032, 0033, 0034, `20261217210000_job_vehicle` and `20261217211000_job_ai_summary`.
+**What is missing:** 0031, 0032, 0033, 0034, `20261217210000_job_vehicle`, `20261217211000_job_ai_summary` and `20261217220000_job_media_follows_job`.
 
 We rebuilt that state in a local database and tried it:
 
@@ -83,7 +86,7 @@ We rebuilt that state in a local database and tried it:
    - **B, fuller:** add a truck picker to the app and one database function that claims, sets the truck and sends the price together.
 4. **Suspended drivers could still use their jobs**, because our 0033 replaces a policy where Aymen had added that check. The SQL below puts it back.
 
-With these changes, all 208 of our checks pass, both on the rebuilt live database and on one built from zero. Of Aymen's checks, 201 pass and the four from option A fail.
+With these changes, all 217 of our checks pass, both on the rebuilt live database and on one built from zero. Of Aymen's checks, 201 pass and the four from option A fail.
 
 <details>
 <summary>SQL for points 3A and 4: save as a new migration, <code>supabase migration new sync_rules</code></summary>

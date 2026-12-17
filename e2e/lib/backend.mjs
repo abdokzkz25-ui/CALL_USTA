@@ -4,8 +4,9 @@
 //     request runs as the caller's role and JWT, so the real RLS decides.
 //   - /auth/v1: email sign-up and login with signed tokens, and Google login
 //     with a made-up Google token (google-stub.js); Google itself is not called
+//   - /storage/v1: photo upload and signed links; the real storage rules decide
 //   - /llm: a scripted stand-in for the AI provider
-// Not covered: Realtime, Storage contents, the Google account picker, push delivery.
+// Not covered: Realtime, the Google account picker, push delivery.
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import http from 'node:http';
@@ -43,6 +44,8 @@ create table storage.buckets (id text primary key, name text, public boolean);
 create table storage.objects (id uuid, bucket_id text, name text);
 alter table storage.objects enable row level security;
 create function storage.foldername(t text) returns text[] language sql as $$select string_to_array(t, '/')$$;
+grant usage on schema storage to anon, authenticated, service_role;
+grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;`;
@@ -171,6 +174,36 @@ export async function startBackend(migrationsDir, port) {
     }
   }
 
+  // ---------- Storage ----------
+  const files = new Map(); // "bucket/path" -> { type, data }
+  async function storage(req, url, body, raw) {
+    const [, signed, key] = decodeURIComponent(url.pathname).match(/^\/storage\/v1\/object\/(sign\/)?(.+)$/) ?? [];
+    if (!key) return [404, { message: 'not found' }];
+    if (req.method === 'GET') {
+      const link = verify(url.searchParams.get('token'));
+      return link?.key === key && files.has(key) ? [200, files.get(key)] : [400, { message: 'invalid link' }];
+    }
+    const claims = verify((req.headers.authorization ?? '').replace(/^Bearer /i, ''));
+    if (!claims) return [401, { message: 'invalid JWT' }];
+    const [bucket, name] = [key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1)];
+    const asCaller = (sql) => db.transaction(async (tx) => {
+      await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)]);
+      await tx.exec(`set local role ${ident(claims.role)}`);
+      return (await tx.query(sql, [bucket, name])).rows.length;
+    });
+    if (signed) {
+      const seen = await asCaller('select 1 from storage.objects where bucket_id = $1 and name = $2');
+      return seen ? [200, { signedURL: `/object/sign/${key}?token=${sign({ key })}` }] : [400, { statusCode: '404', error: 'not_found', message: 'Object not found' }];
+    }
+    try {
+      await asCaller('insert into storage.objects (id, bucket_id, name) values (gen_random_uuid(), $1, $2) returning 1');
+    } catch (e) {
+      return [400, { statusCode: '403', error: 'Unauthorized', message: e.message }];
+    }
+    files.set(key, { type: req.headers['content-type'], data: raw });
+    return [200, { Id: randomUUID(), Key: key }];
+  }
+
   // ---------- Auth ----------
   const pub = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, user_metadata: u.user_metadata, app_metadata: { provider: 'email' }, identities: [], created_at: '2026-01-01T00:00:00Z', is_anonymous: false });
   const session = (u) => ({ access_token: sign({ sub: u.id, role: 'authenticated', email: u.email, session_id: randomUUID() }), refresh_token: `refresh:${u.id}`, token_type: 'bearer', expires_in: 86400, expires_at: 4102444800, user: pub(u) });
@@ -220,11 +253,13 @@ export async function startBackend(migrationsDir, port) {
     const url = new URL(req.url, 'http://x');
     const chunks = [];
     for await (const c of req) chunks.push(c);
+    const raw = Buffer.concat(chunks);
     let body = null;
-    try { body = JSON.parse(Buffer.concat(chunks).toString()); } catch { /* empty or not JSON */ }
+    try { body = JSON.parse(raw.toString()); } catch { /* empty or not JSON */ }
     let out;
     try {
       if (url.pathname.startsWith('/rest/v1/')) out = await rest(req, url, body);
+      else if (url.pathname.startsWith('/storage/v1/')) out = await storage(req, url, body, raw);
       else if (url.pathname.startsWith('/auth/v1/')) out = await auth(req, url, body);
       else if (url.pathname === '/llm/chat/completions') {
         llmCalls.push(body);
@@ -234,6 +269,7 @@ export async function startBackend(migrationsDir, port) {
       console.error('[backend]', req.method, req.url, e);
       out = [500, { message: e.message }];
     }
+    if (Buffer.isBuffer(out[1]?.data)) return res.writeHead(out[0], { ...cors, 'content-type': out[1].type }).end(out[1].data);
     res.writeHead(out[0], { ...cors, 'content-type': 'application/json' });
     res.end(out[0] === 204 ? undefined : JSON.stringify(out[1]));
   });
