@@ -29,8 +29,10 @@ than most training data.
   (0032). Do not add a policy that lets a client write them.
 - **Check the role, not only the id.** Fleet drivers share `fleet_id` with
   their manager.
-- **Never edit a migration that is on `main`.** Add the next number, with a
-  pgTAP test that fails without it.
+- **Never edit a migration that is on `main`.** Add a new one named by timestamp
+  (`supabase migration new <name>`), with a pgTAP test that fails without it.
+- **The plate is personal data.** A job carries type, make, model and year only;
+  the plate is read from `vehicles` by the provider who has the job.
 - **Two data layers.** Demo (`demoDb.ts`, `lib/demo/`) and real (Supabase) sit
   behind one interface. Screens use the repository, never `demoDb` directly.
 - **AI output is a draft.** The driver always confirms. The model has no field

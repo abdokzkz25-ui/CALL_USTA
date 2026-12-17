@@ -4,6 +4,7 @@
 // and writes the same row types it always did. Nothing persists across an
 // app reload: every launch starts from the seed below.
 
+import type { VehicleType } from '../lib/vehicle';
 import type { JobRow, JobStatus } from './jobsRepository';
 import type { LineItem } from './fixtures';
 import type { IssueCategoryId } from './issues';
@@ -48,7 +49,7 @@ export type TowingCompanyProfileRow = {
   availability: boolean;
 };
 
-export type VehicleRow = { id: string; driver_id: string; make: string; model: string | null; year: number | null; plate: string | null };
+export type VehicleRow = { id: string; driver_id: string; type: VehicleType | null; make: string; model: string | null; year: number | null; plate: string | null };
 
 export type QuoteRow = {
   id: string;
@@ -124,8 +125,12 @@ export const db = {
 
 export function baseJob(fields: Partial<JobRow> & Pick<JobRow, 'driver_id'>): JobRow {
   const now = nowIso();
+  // Like the database trigger: a snapshot without the plate.
+  const v = db.vehicles.filter((x) => x.driver_id === fields.driver_id).at(-1);
   return {
     id: newId('job'),
+    vehicle_id: v?.id ?? null,
+    vehicle: v ? { type: v.type, make: v.make, model: v.model, year: v.year } : null,
     mechanic_id: null,
     towing_company_id: null,
     status: 'requested',
@@ -198,10 +203,10 @@ db.mechanic_profiles.push(
 db.towing_company_profiles.push({ id: 'sim-towing-2', service_area_km: 100, vehicle_types: ['heavy', 'lowbed'], fleet_size: 8, pricing_basis: 'per_km', availability: true });
 
 db.vehicles.push(
-  { id: 'veh-1', driver_id: 'demo-driver', make: 'Mercedes-Benz', model: 'Actros 1845', year: 2019, plate: '34 ABC 107' },
-  { id: 'veh-2', driver_id: 'demo-fleet-driver', make: 'Ford Trucks', model: 'F-MAX', year: 2022, plate: '41 ABC 102' },
-  { id: 'veh-3', driver_id: 'sim-fleet-driver-2', make: 'Scania', model: 'R 450', year: 2020, plate: '34 ABC 104' },
-  { id: 'veh-4', driver_id: SIM_DRIVER_ID, make: 'Volvo', model: 'FH 500', year: 2018, plate: '41 ABC 105' },
+  { id: 'veh-1', driver_id: 'demo-driver', type: 'tractor', make: 'Mercedes-Benz', model: 'Actros 1845', year: 2019, plate: '34 ABC 107' },
+  { id: 'veh-2', driver_id: 'demo-fleet-driver', type: 'tractor', make: 'Ford Trucks', model: 'F-MAX', year: 2022, plate: '41 ABC 102' },
+  { id: 'veh-3', driver_id: 'sim-fleet-driver-2', type: 'tractor', make: 'Scania', model: 'R 450', year: 2020, plate: '34 ABC 104' },
+  { id: 'veh-4', driver_id: SIM_DRIVER_ID, type: 'tractor', make: 'Volvo', model: 'FH 500', year: 2018, plate: '41 ABC 105' },
 );
 
 // Open-pool jobs so the mechanic and towing-company dashboards have plenty

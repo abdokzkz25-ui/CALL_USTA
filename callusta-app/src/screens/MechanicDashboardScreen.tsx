@@ -5,9 +5,9 @@ import { RootStackParamList } from '../navigation/types';
 import { Screen, Card, LangButton } from '../components/ui';
 import { Star, Gear, Bolt } from '../components/Icon';
 import { colors } from '../theme';
-import { mechanicEarnings } from '../data/fixtures';
+import type { FinishedJob } from '../data/fixtures';
 import { mechanicRepository, setPreviewJobId, switchActiveJobTo, JobRow, OpenPoolJob } from '../data/jobsRepository';
-import { describeIssue } from '../data/issues';
+import { describeIssue, finishedJobTitle } from '../data/issues';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { signOutCurrent } from '../lib/signOut';
 import { getCurrentCoord } from '../lib/location';
@@ -22,6 +22,7 @@ import { agentsEnabled } from '../lib/agentsClient';
 import { formatTRY } from '../lib/money';
 import { notify } from '../components/Toast';
 import { pushRouteForJob } from '../lib/pushRoute';
+import { vehicleLabel } from '../lib/vehicle';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MechanicDashboard'>;
 const POOL_POLL_MS = 4000;
@@ -36,6 +37,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
   const [mobileCapable, setMobileCapable] = useState(true);
   const [openPool, setOpenPool] = useState<OpenPoolJob[]>([]);
   const [myJobs, setMyJobs] = useState<JobRow[]>([]);
+  const [earnings, setEarnings] = useState<FinishedJob[]>([]);
   const [myCoord, setMyCoord] = useState<Coord | null>(null);
   const [botOpen, setBotOpen] = useState(false);
   const botOn = useAssistantEnabled() && agentsEnabled();
@@ -51,6 +53,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
       setMobileCapable(me.mobileCapable);
       setAvailable(me.availability);
     }).catch(() => notify(t('auth.genericError')));
+    mechanicRepository.listRecentEarnings().then(setEarnings).catch(() => undefined);
   }, []);
 
   const refreshPool = useCallback(async () => {
@@ -230,6 +233,7 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
                   <Bolt size={18} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.payJob}>{issue.summary}</Text>
+                    {job.vehicle && <Text style={styles.mutedSmall}>{vehicleLabel(job.vehicle, t)}</Text>}
                     {isRemoteEstimate && <Text style={styles.mutedSmall}>{t('mechanicDashboard.remoteQuoteTag')}</Text>}
                     {isTowJob && <Text style={styles.mutedSmall}>{t('mechanicDashboard.includesTowTag')}</Text>}
                     {job.blocking_traffic && <Text style={styles.mutedSmall}>⚠ {t('mechanicDashboard.blockingTraffic')}</Text>}
@@ -243,10 +247,11 @@ export default function MechanicDashboardScreen({ navigation }: Props) {
 
         <Text style={styles.sectionTitle}>{t('mechanicDashboard.recentPayments')}</Text>
         <Card>
-          {mechanicEarnings.slice(0, 3).map((e, i) => (
+          {earnings.length === 0 && <Text style={styles.muted}>{t('mechanicDashboard.noPayments')}</Text>}
+          {earnings.map((e, i) => (
             <View key={e.id} style={[styles.payRow, i > 0 && styles.payRowBorder, isRTL && styles.rowReverse]}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.payJob}>{t(`mechanicDashboard.earningJob.${e.id}`)}</Text>
+                <Text style={styles.payJob}>{finishedJobTitle(t, e)}</Text>
                 <Text style={styles.muted}>{e.date}</Text>
               </View>
               <View style={{ alignItems: isRTL ? 'flex-start' : 'flex-end' }}>

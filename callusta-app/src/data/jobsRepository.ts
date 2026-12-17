@@ -8,8 +8,9 @@
 // Payments stay mocked exactly as before (no charge/payout exists).
 
 import { IssueCategoryId } from './issues';
-import { currentRequest, resetCurrentRequest, driverCoord, paymentState, Coord, LineItem, ChatMessage, handoffTravelFee, diagnosticHandoffRate, PaymentMethod } from './fixtures';
+import { currentRequest, resetCurrentRequest, driverCoord, paymentState, Coord, LineItem, ChatMessage, FinishedJob, demoEarnings, demoRepairHistory, handoffTravelFee, diagnosticHandoffRate, PaymentMethod } from './fixtures';
 import { haversineKm } from '../lib/geo';
+import type { JobVehicle } from '../lib/vehicle';
 import { getCurrentRole, getProfile, requireUserId } from '../lib/demoAuth';
 import { supabase } from '../lib/supabase';
 import { liveUserId } from '../lib/liveUser';
@@ -59,8 +60,12 @@ export type JobRow = {
   category: IssueCategoryId | null;
   subcategory: string | null;
   description: string | null;
+  // The driver's vehicle when they asked for help. Never holds the plate: that
+  // is read with getVehiclePlate() once the job is claimed.
+  vehicle_id?: string | null;
+  vehicle?: JobVehicle | null;
   // Yol Asistanı (agents spec §5.1): Turkish summary for the usta + safety
-  // flags. Optional — absent on every job made without the assistant.
+  // flags. Empty on every job made without the assistant.
   description_tr?: string | null;
   safety_flags?: string[];
   photos: string[];
@@ -151,6 +156,7 @@ export type OpenPoolJob = Pick<
   | 'mobility'
   | 'released_to_towing_companies'
   | 'released_to_towing_mechanics'
+  | 'vehicle'
 >;
 
 /** §13 — a fleet-sponsored job's gates route to the fleet manager instead
@@ -286,6 +292,12 @@ export async function getJobMediaUrls(job: JobRow): Promise<{ photoUrl: string |
   return { photoUrl: job.photos[0] ?? null, videoUrl: job.videos[0] ?? null };
 }
 
+/** The plate, for the provider who has the job. Null for anyone else (RLS). */
+export async function getVehiclePlate(job: JobRow): Promise<string | null> {
+  if (isLive()) return live!.getVehiclePlate(job);
+  return db.vehicles.find((v) => v.id === job.vehicle_id)?.plate ?? null;
+}
+
 export type MatchedMechanic = { name: string; rating: number | null; specialty: string; coord: Coord | null };
 // §7 — a matched provider on a tow job is a towing company, not a
 // mechanic; no `specialty`/live location for it yet.
@@ -398,6 +410,8 @@ export interface JobsRepository {
    * `reviews` had RLS but nothing wrote to it. Clears the active job after,
    * same as the old resetActiveQuote/resetCurrentRequest call on Invoice. */
   submitReview(rating: number, comment: string | null): Promise<void>;
+  /** This driver's completed jobs, newest first. */
+  listHistory(): Promise<FinishedJob[]>;
 }
 
 const OPEN_POOL_FIELDS = (j: JobRow): OpenPoolJob => ({
@@ -413,6 +427,7 @@ const OPEN_POOL_FIELDS = (j: JobRow): OpenPoolJob => ({
   mobility: j.mobility,
   released_to_towing_companies: j.released_to_towing_companies,
   released_to_towing_mechanics: j.released_to_towing_mechanics,
+  vehicle: j.vehicle,
 });
 
 class DemoJobsRepository implements JobsRepository {
@@ -588,6 +603,10 @@ class DemoJobsRepository implements JobsRepository {
     activeJobId = null;
     resetCurrentRequest();
   }
+
+  async listHistory() {
+    return demoRepairHistory;
+  }
 }
 
 export const jobsRepository: JobsRepository = route(new DemoJobsRepository(), live?.driver);
@@ -655,6 +674,8 @@ export interface MechanicRepository {
   /** This mechanic's unfinished jobs, newest first: a follow-up repair after
    * a tow, or a job left open when the app was closed. */
   listMyJobs(): Promise<JobRow[]>;
+  /** The last jobs this mechanic completed, with what they earned. */
+  listRecentEarnings(): Promise<FinishedJob[]>;
   /** Bookkeeping write once the driver has accepted the range (job status
    * already `range_accepted`) — no new UI wait beyond that, same as the
    * rest of this screen's pre-existing on-site-assessment sequencing. */
@@ -830,6 +851,10 @@ class DemoMechanicRepository implements MechanicRepository {
       .filter((j) => j.mechanic_id === userId && j.status !== 'completed' && j.status !== 'cancelled')
       .map((j) => ({ ...j }))
       .reverse();
+  }
+
+  async listRecentEarnings() {
+    return demoEarnings.slice(0, 3);
   }
 
   async advanceToEnRoute() {

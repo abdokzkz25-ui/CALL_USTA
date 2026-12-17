@@ -10,9 +10,11 @@ import { Bolt } from './Icon';
 // this is fire-and-forget, no component needs to read toast state.
 type Listener = (message: string) => void;
 let listener: Listener | null = null;
+let early: string | null = null; // sent while the app was still starting
 
 export function notify(message: string) {
-  listener?.(message);
+  if (listener) listener(message);
+  else early = message;
 }
 
 export function ToastHost() {
@@ -21,6 +23,8 @@ export function ToastHost() {
 
   useEffect(() => {
     listener = (m) => setMessage(m);
+    if (early) setMessage(early);
+    early = null;
     return () => {
       listener = null;
     };

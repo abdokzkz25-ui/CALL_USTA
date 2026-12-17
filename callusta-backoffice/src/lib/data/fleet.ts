@@ -31,7 +31,7 @@ export async function getFleetInfo(fleetId: string): Promise<FleetInfo | null> {
 }
 
 const JOB_COLS =
-  "id, fleet_id, driver_id, status, category, subcategory, description, request_type, price_range_min, price_range_max, range_comment, range_accepted_at, range_approved_by, range_decided_at, quote_approved_by, quote_decided_at, tow_approved_by, tow_decided_at, cancel_reason, cancelled_by, fleet_decision_reason, fleet_pending_since, fleet_escalated_at, created_at";
+  "id, fleet_id, driver_id, status, category, subcategory, description, request_type, price_range_min, price_range_max, range_comment, range_accepted_at, range_approved_by, range_decided_at, quote_approved_by, quote_decided_at, tow_approved_by, tow_decided_at, cancel_reason, cancelled_by, fleet_decision_reason, fleet_pending_since, fleet_escalated_at, created_at, vehicles(plate)";
 
 export async function getFleetData(fleetId: string): Promise<FleetData> {
   if (!isSupabaseConfigured()) {
@@ -54,8 +54,10 @@ export async function getFleetData(fleetId: string): Promise<FleetData> {
     supabase.from("fleet_invites").select("id, fleet_id, token, created_at, expires_at, used_by, used_at").eq("fleet_id", fleetId).order("created_at", { ascending: false }),
     supabase.from("fleet_invoices").select("id, fleet_id, amount, status, issued_at, due_at").eq("fleet_id", fleetId).order("issued_at", { ascending: false }),
   ]);
-  // Columns with no real source yet (see report): plate, free-text location, provider name.
-  const jobs = (jobsRes.data ?? []).map((j) => ({ ...j, truck_plate: null, location: null, provider_name: null })) as unknown as JobRow[];
+  // Columns with no real source yet (see report): free-text location, provider name.
+  const jobs = (jobsRes.data ?? []).map(({ vehicles, ...j }) => ({
+    ...j, truck_plate: (vehicles as unknown as { plate: string | null } | null)?.plate ?? null, location: null, provider_name: null,
+  })) as unknown as JobRow[];
   const jobIds = jobs.map((j) => j.id);
   const { data: quotes } = jobIds.length
     ? await supabase.from("quotes").select("id, job_id, total, status").in("job_id", jobIds)
@@ -74,7 +76,7 @@ export async function getFleetData(fleetId: string): Promise<FleetData> {
     names,
     invites: (invitesRes.data ?? []) as FleetInviteRow[],
     invoices: (invoicesRes.data ?? []) as FleetInvoiceRow[],
-    // ponytail: no table exposes fleet truck positions to a fleet manager (vehicles is owner-only RLS, no location pings), so the map is an empty state.
+    // ponytail: no table holds truck positions (no location pings), so the map is an empty state.
     trucks: [],
   };
 }

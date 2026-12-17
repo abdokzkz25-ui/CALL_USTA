@@ -34,10 +34,12 @@ export type HomeForm = {
 
 const URL_BASE = process.env.EXPO_PUBLIC_AGENTS_URL ?? '';
 
-// TODO(P2-01): replace with the Supabase session access token (supabase.auth.getSession()).
-// Until then there is no session: null means no Authorization header is sent.
+/** The signed-in user's Supabase token; null in demo mode. Loaded here and not
+ * at the top of the file, so agentsClient.test.ts runs without react-native. */
 export async function getAccessToken(): Promise<string | null> {
-  return null;
+  if (!process.env.EXPO_PUBLIC_SUPABASE_URL) return null;
+  const { supabase } = require('./supabase') as typeof import('./supabase');
+  return (await supabase?.auth.getSession())?.data.session?.access_token ?? null;
 }
 async function authHeader(): Promise<Record<string, string>> {
   const t = await getAccessToken();

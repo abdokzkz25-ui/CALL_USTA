@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 're
 import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, Card, PrimaryButton } from '../components/ui';
 import { Check } from '../components/Icon';
+import { JobFacts } from '../components/JobFacts';
 import { colors } from '../theme';
 import { mechanicRepository, JobRow } from '../data/jobsRepository';
 import { describeIssue } from '../data/issues';
@@ -59,7 +60,7 @@ export default function MechanicTrackingScreen({ navigation }: Props) {
   const waiting = !!job && isAwaitingPriceDecision(job.status);
 
   const issue = job
-    ? describeIssue(t, job.category, job.subcategory, job.description ?? '')
+    ? describeIssue(t, job.category, job.subcategory, job.description_tr || job.description || '')
     : { summary: t('issue.notSure'), note: '' };
 
   const advance = async () => {
@@ -112,6 +113,7 @@ export default function MechanicTrackingScreen({ navigation }: Props) {
       <ScrollView contentContainerStyle={styles.scroll}>
         <Card>
           <Text style={styles.lineTextBold}>{issue.summary}</Text>
+          <JobFacts job={job} claimed />
         </Card>
 
         {waiting && (

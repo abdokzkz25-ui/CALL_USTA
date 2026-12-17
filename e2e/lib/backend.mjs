@@ -2,9 +2,10 @@
 //   - the real database: every migration in supabase/migrations, in embedded Postgres
 //   - /rest/v1: the part of the Supabase REST protocol our apps use. Each
 //     request runs as the caller's role and JWT, so the real RLS decides.
-//   - /auth/v1: email sign-up and login with signed tokens
+//   - /auth/v1: email sign-up and login with signed tokens, and Google login
+//     with a made-up Google token (google-stub.js); Google itself is not called
 //   - /llm: a scripted stand-in for the AI provider
-// Not covered: Realtime, Storage contents, Google login, push delivery.
+// Not covered: Realtime, Storage contents, the Google account picker, push delivery.
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import http from 'node:http';
@@ -175,13 +176,23 @@ export async function startBackend(migrationsDir, port) {
   const session = (u) => ({ access_token: sign({ sub: u.id, role: 'authenticated', email: u.email, session_id: randomUUID() }), refresh_token: `refresh:${u.id}`, token_type: 'bearer', expires_in: 86400, expires_at: 4102444800, user: pub(u) });
   async function auth(req, url, body) {
     const route = url.pathname.replace('/auth/v1/', '');
-    if (route === 'signup') {
-      const email = body.email.toLowerCase();
-      if ([...users.values()].some((u) => u.email === email)) return [422, { code: 'user_already_exists', message: 'exists' }];
-      const u = { id: randomUUID(), email, password: body.password, user_metadata: body.data ?? {} };
-      await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [u.id, email, JSON.stringify(u.user_metadata)]);
+    const byEmail = (email) => [...users.values()].find((u) => u.email === email.toLowerCase());
+    const create = async (email, password, user_metadata) => {
+      const u = { id: randomUUID(), email: email.toLowerCase(), password, user_metadata };
+      await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [u.id, u.email, JSON.stringify(u.user_metadata)]);
       users.set(u.id, u);
-      return [200, session(u)];
+      return u;
+    };
+    if (route === 'signup') {
+      if (byEmail(body.email)) return [422, { code: 'user_already_exists', message: 'exists' }];
+      const u = await create(body.email, body.password, body.data ?? {});
+      // As with "Confirm email" switched on: no session until they log in.
+      return [200, u.email.startsWith('confirm') ? pub(u) : session(u)];
+    }
+    if (route === 'token' && url.searchParams.get('grant_type') === 'id_token') {
+      // Like Supabase: the first Google login creates the account, with the name from Google.
+      const g = JSON.parse(Buffer.from(body.id_token, 'base64url').toString());
+      return [200, session(byEmail(g.email) ?? await create(g.email, null, { full_name: g.name, name: g.name }))];
     }
     if (route === 'token') {
       const u = url.searchParams.get('grant_type') === 'password'

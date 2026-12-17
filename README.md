@@ -4,7 +4,10 @@ On-demand roadside repair and towing for truck drivers, ustas (mechanics),
 towing companies and fleets in Türkiye. Pilot corridor: Tuzla – Gebze –
 Dilovası – İzmit.
 
-**Live URL:** not deployed yet.
+**Live website:** https://call-usta-backoffice.callusta.workers.dev (built from
+Aymen's branch; this repository's latest changes are not on it yet).
+
+**Status, what is left and how to do it:** [docs/STATUS.md](docs/STATUS.md)
 
 ## How it works
 
@@ -43,7 +46,10 @@ cd callusta-app && npm ci && npx expo run:android   # the map needs a native bui
 | App, towing company | `tow@demo.callusta` |
 
 For real accounts, copy `.env.example` in each app and fill in the Supabase
-values. The AI assistant also needs `AGENTS_ENABLED=true` and an OpenAI or Groq
+values. Google sign-in needs a native build (not Expo Go) whose signing key
+(SHA-1) is registered in the Google Cloud project as an Android client for
+`com.callusta.app`; on iOS, switch on "Skip nonce checks" for Google in Supabase.
+The AI assistant also needs `AGENTS_ENABLED=true` and an OpenAI or Groq
 key on the server.
 
 ## Tests
@@ -59,12 +65,13 @@ The whole-system test builds the real app and website and runs them against one
 database with the real migrations. A driver, an usta, a towing company and a
 fleet manager each use their own browser. The map, the AI provider and the login
 server are stand-ins, so it needs no keys and no internet after the install.
-It does not cover a real phone, push notifications, photo upload or Google login.
+It does not cover a real phone, push notifications, photo upload or Google's own
+account picker.
 
 CI runs all four on every pull request, plus lint, type checks, the production
 build, `npm audit` and a secret scan.
 
 ## Not built yet
 
-Online payment, usta certificate (MYK) checks, live truck positions for real
-fleets, and real repair history in the app.
+Online payment, driver licence and usta certificate (MYK) checks, and live truck
+positions for real fleets.

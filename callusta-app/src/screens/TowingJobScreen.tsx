@@ -4,6 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-nati
 import { RootStackParamList } from '../navigation/types';
 import { Screen, Card, PrimaryButton, OutlineButton, TopBar } from '../components/ui';
 import { Bolt, Pin, Check } from '../components/Icon';
+import { JobFacts } from '../components/JobFacts';
 import { colors, radii } from '../theme';
 import { describeIssue } from '../data/issues';
 import { towingCompanyRepository, getPreviewJobId, JobRow } from '../data/jobsRepository';
@@ -46,7 +47,7 @@ export default function TowingJobScreen({ navigation }: Props) {
         setStage('declined');
       } else if (j?.status === 'completed') {
         setStage('completed');
-      } else if (j?.status === 'accepted') {
+      } else if (j?.status === 'accepted' || j?.status === 'repairing') {
         towingCompanyRepository.getSubmittedQuoteTotal().then(setTotal);
         setStage('transporting');
       } else if (j?.status === 'quoted' || j?.status === 'tow_pending_fleet_approval') {
@@ -158,6 +159,7 @@ export default function TowingJobScreen({ navigation }: Props) {
               <Text style={styles.muted}>⚠ {t('towingJob.blockingTraffic')}</Text>
             </View>
           )}
+          <JobFacts job={job} claimed={stage === 'awaiting_approval' || stage === 'transporting'} />
         </Card>
 
         {stage === 'request' && (
