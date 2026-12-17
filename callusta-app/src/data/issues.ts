@@ -1,4 +1,4 @@
-// Real truck-breakdown taxonomy (researched — see SAD.md scope amendment),
+// Real truck-breakdown taxonomy (researched — see docs/architecture/SAD.md scope amendment),
 // not a guess: tires/brakes/electrical/engine cause the large majority of
 // roadside breakdowns industry-wide, and these are the specific terms a
 // mechanic or dispatcher actually uses for each. Ids map to i18n keys

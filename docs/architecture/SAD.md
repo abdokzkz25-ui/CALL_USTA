@@ -6,7 +6,7 @@
 
 ## 1. Executive Summary
 
-Call Usta connects truck drivers with mobile repair technicians — "Uber for trucks." The client's spec (`client_req.md`) is a broad feature wishlist; this document scopes it into a fundable, buildable V1, explains the architectural decisions behind that scope, and lays out the demo that proves it.
+Call Usta connects truck drivers with mobile repair technicians — "Uber for trucks." The client's spec (`docs/product/client_req.md`) is a broad feature wishlist; this document scopes it into a fundable, buildable V1, explains the architectural decisions behind that scope, and lays out the demo that proves it.
 
 The core positioning: a small, unfunded team wins by cutting scope intelligently and delegating undifferentiated engineering work to managed services — not by promising everything in the client's list. Every exclusion in this document is a deliberate decision, stated with its reasoning, not a gap.
 
@@ -273,7 +273,7 @@ Launch in a single metro area first, deliberately capped mechanic/driver volume,
 
 - [x] iOS demo approach: physical iPhone via Expo Go, tunnel mode. Resolved.
 - [x] Dev environment verified end-to-end: `callusta-app` scaffolded (Expo SDK 54, React Native 0.81.5, TypeScript), running from WSL2 via `npx expo start --tunnel`, confirmed live on both the Windows Android emulator and a physical iPhone simultaneously. `expo-doctor` clean (18/18).
-- [x] UI wireframes/sketch for the core screens — done, `wireframes/callusta-demo-wireframes.html` (10 screens covering the full scripted flow + mechanic view + edge cases).
+- [x] UI wireframes/sketch for the core screens — done, `docs/design/wireframes/callusta-demo-wireframes.html` (10 screens covering the full scripted flow + mechanic view + edge cases).
 - [x] Full driver + mechanic flow built and wired (see §10a), including real map, real PDF receipt, mechanic back office, signup document upload, branded icon/splash.
 - [ ] Target launch metro (§11) — not a build/demo blocker; placeholder ("TBD, driven by first committed mechanics") is fine for the pitch until a real city is picked.
 - [x] Driver-side repair-history screen — built Sep 2 (`RepairHistoryScreen`, §10a).

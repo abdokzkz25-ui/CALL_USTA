@@ -3,7 +3,7 @@
 - Date: 2026-10-23
 - Reviewer: Codex CLI 0.161.0, configured model `gpt-6.1-sol` (model self-reported only as "based on GPT-6")
 - Mode: read-only, documents passed inline (the Windows read-only sandbox failed to start: `helper_unknown_error: setup refresh had errors`, so Codex could not open files itself and cites document sections, not code lines)
-- Inputs: CALL_USTA-FINAL-PLAN.md, CALL_USTA-TURKEY-AI-PLAN.md, CALL_USTA_TURKEY_MARKET_RESEARCH_AND_AGENT_TASKS.md + a summary of code facts
+- Inputs: docs/product/CALL_USTA-FINAL-PLAN.md, docs/product/CALL_USTA-TURKEY-AI-PLAN.md, CALL_USTA_TURKEY_MARKET_RESEARCH_AND_AGENT_TASKS.md + a summary of code facts
 
 ---
 

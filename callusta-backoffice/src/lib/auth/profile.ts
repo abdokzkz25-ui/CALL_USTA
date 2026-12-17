@@ -12,6 +12,8 @@ export type Profile = {
   email: string | null;
   fleet_id: string | null;
   role_chosen: boolean;
+  account_status: "active" | "suspended";
+  anonymized_at: string | null;
 };
 
 /**
@@ -28,7 +30,7 @@ export async function getProfile(): Promise<Profile | null> {
     if (!user) return null;
     const { data } = await supabase
       .from("profiles")
-      .select("id, role, full_name, email, fleet_id, role_chosen")
+      .select("id, role, full_name, email, fleet_id, role_chosen, account_status, anonymized_at")
       .eq("id", user.id)
       .single();
     return (data as Profile) ?? null;
@@ -36,5 +38,5 @@ export async function getProfile(): Promise<Profile | null> {
   const userId = await getSessionUserId();
   const row = db.profiles.find((p) => p.id === userId);
   if (!row) return null;
-  return { id: row.id, role: row.role, full_name: row.full_name, email: row.email, fleet_id: row.fleet_id, role_chosen: true };
+  return { id: row.id, role: row.role, full_name: row.full_name, email: row.email, fleet_id: row.fleet_id, role_chosen: true, account_status: "active", anonymized_at: null };
 }

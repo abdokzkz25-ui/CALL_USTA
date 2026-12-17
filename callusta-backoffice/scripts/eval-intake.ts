@@ -3,7 +3,8 @@
 // Fixtures: eval/intake/*.json = { text | audioPath, language, durationSec?,
 //   expected: { category, canMove, serviceType, safetyFlags } }
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { runIntake } from "../src/lib/agents/intake";
 import { transcribe } from "../src/lib/agents/transcribe";
 import { costUsd } from "../src/lib/agents/runLog";
@@ -13,7 +14,7 @@ type Fixture = {
   expected: { category: string | null; canMove: string; serviceType: string; safetyFlags: string[] };
 };
 
-const dir = join(__dirname, "..", "eval", "intake");
+const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "eval", "intake");
 const fixtures = readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => ({ name: f, ...(JSON.parse(readFileSync(join(dir, f), "utf8")) as Fixture) }));
 const arg = process.argv.indexOf("--models");
 const models = arg > 0 ? process.argv[arg + 1].split(",") : [process.env.LLM_MODEL ?? process.env.AGENT_MODEL_INTAKE ?? "gpt-4.1-mini"];

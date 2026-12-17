@@ -3,8 +3,10 @@ import { demoAge, type JobRow } from "@/lib/demo/db";
 import { getFleetData } from "@/lib/data/fleet";
 import ShowOnMap from "./ShowOnMap";
 import { getProfile } from "@/lib/auth/profile";
+import { isPublicDemoBuild, isSupabaseConfigured } from "@/lib/supabase/config";
 import { approveFleetJob, declineFleetJob, generateFleetInvite } from "./actions";
 import EscalationAlert from "./EscalationAlert";
+import Vehicles from "./Vehicles";
 import FleetLive, { type TruckView } from "./FleetLive";
 import { formatTRY } from "@/lib/money";
 import { getLang } from "../get-lang";
@@ -82,6 +84,7 @@ function SectionTitle({ eyebrow, title, children }: { eyebrow: string; title: st
 
 export default async function FleetDashboardPage({ searchParams }: PageProps<"/fleet">) {
   const profile = await getProfile();
+  const publicDemo = isPublicDemoBuild();
   const requestTime = new Date();
   const t = FLEET_DICT[await getLang()];
   // Client components get plain strings only (no functions across the server boundary).
@@ -101,7 +104,7 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
   // Tenant isolation: every query below filters on the signed-in manager's
   // own fleet_id (demo stand-in for the Supabase RLS policies).
   const fleetId = profile.fleet_id;
-  const { fleet, jobs, quotes, roster, names, invites, invoices, trucks: truckRows } = await getFleetData(fleetId);
+  const { fleet, jobs, quotes, roster, names, invites, invoices, trucks: truckRows, vehicles, depots, vehiclesError } = await getFleetData(fleetId);
   const jobIds = new Set(jobs.map((j) => j.id));
   const latestQuoteByJob = new Map<string, { total: number; status: string }>();
   for (const q of quotes) {
@@ -111,6 +114,10 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
     latestQuoteByJob.set(q.job_id, q);
   }
   const nameOf = (id: string | null) => (id && names[id]) || "—";
+  const activeVehicles = vehicles.filter((v) => !v.archived_at).length;
+  const pendingFleet = fleet?.status === "pending";
+  // Writes need an approved fleet, a real database and a non-public build; the DB enforces the same.
+  const canWriteVehicles = fleet?.status === "approved" && !publicDemo && isSupabaseConfigured();
 
   // §13 — every fleet-sponsored request routes here at whichever of the
   // three real gates it's sitting at (range, firm repair price, tow price),
@@ -175,6 +182,7 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
 
   return (
     <div className="flex flex-col gap-10">
+      {publicDemo && <p role="note" className="rounded-xl border border-panel-line bg-white px-4 py-3 text-sm text-muted">{t.publicDemoReadOnly}</p>}
       <section className="relative overflow-hidden rounded-3xl bg-ink p-5 text-white sm:p-8">
         <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-accent/25 blur-3xl" />
         <p className="relative inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
@@ -182,10 +190,10 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
         </p>
         <h1 className="relative mt-4 text-3xl font-black tracking-tight sm:text-4xl">{fleet?.name ?? t.fleet}</h1>
         <p className="relative mt-2 max-w-2xl text-sm leading-relaxed text-white/75">
-          {t.summary(trucks.length, roster.length, fleet?.tax_number ?? null, fleet?.net_terms_days)} {t.summary2}
+          {t.summary(activeVehicles, roster.length, fleet?.tax_number ?? null, fleet?.net_terms_days)} {t.summary2}
         </p>
         <div className="relative mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label={t.kpi.trucks} value={`${moving} / ${trucks.length}`} sub={t.kpi.trucksSub(brokenCount, staleCount)} />
+        <Kpi label={t.kpi.trucks} value={vehiclesError ? "—" : activeVehicles} sub={trucks.length > 0 ? t.kpi.trucksSub(moving, brokenCount, staleCount) : t.kpi.noLive} />
         <Kpi label={t.kpi.open} value={openJobs.length} sub={t.kpi.openSub(countOf("ongoing"))} />
         <Kpi
           label={t.kpi.pending}
@@ -202,6 +210,23 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
       </section>
 
       <EscalationAlert text={t.escalation} />
+
+      <section id="araclar">
+        <SectionTitle eyebrow={t.vehicles.eyebrow} title={t.vehicles.title} />
+        {pendingFleet && <p role="status" className="card mb-4 border-accent/40 bg-accent/10 p-4 text-sm font-medium">{t.vehicles.pendingBanner}</p>}
+        {publicDemo && <p className="mb-4 text-xs text-muted">{t.vehicles.demoNote}</p>}
+        {vehiclesError ? (
+          <p role="alert" className="card border-red-300 bg-red-50 p-4 text-sm font-medium text-red-700">{t.vehicles.loadError}</p>
+        ) : (
+          <Vehicles
+            t={t.vehicles}
+            vehicles={vehicles}
+            depots={depots}
+            drivers={roster.map((r) => ({ id: r.driver_id, name: nameOf(r.driver_id) }))}
+            canWrite={canWriteVehicles}
+          />
+        )}
+      </section>
 
       <section>
         <SectionTitle eyebrow={t.map.eyebrow} title={t.map.title}>
@@ -220,7 +245,7 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
           <FleetLive trucks={trucks} text={mapText} />
         )}
         <p className="mt-2 text-xs text-muted">
-          {t.map.privacy(STALE_MIN, requestTime.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }))}
+          {t.map.privacy(STALE_MIN, requestTime.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" }), !isSupabaseConfigured())}
         </p>
       </section>
 
@@ -278,24 +303,28 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
                       )}
                     </div>
                     <div className="flex flex-wrap gap-2 sm:flex-col sm:items-stretch">
-                      <form action={approveFleetJob.bind(null, j.id, j.status)}>
-                        <button type="submit" className="btn-primary w-full sm:w-auto">{t.jobs.approve}</button>
-                      </form>
+                      {!publicDemo && (
+                        <form action={approveFleetJob.bind(null, j.id, j.status)}>
+                          <button type="submit" className="btn-primary w-full sm:w-auto">{t.jobs.approve}</button>
+                        </form>
+                      )}
                       {j.truck_plate && fleetPlates.has(j.truck_plate) && <ShowOnMap plate={j.truck_plate} label={t.jobs.showOnMap} urgent={escalated} />}
                     </div>
                   </div>
-                  <form
-                    action={async (formData: FormData) => {
-                      "use server";
-                      await declineFleetJob(j.id, String(formData.get("reason") ?? ""));
-                    }}
-                    className="flex gap-2"
-                  >
-                    <input name="reason" placeholder={t.jobs.reasonPlaceholder} aria-label={t.jobs.reasonLabel} className="field mt-0 flex-1" />
-                    <button type="submit" className="rounded-lg border border-red-700 px-4 text-sm font-semibold text-red-700 transition hover:bg-red-50">
-                      {t.jobs.decline}
-                    </button>
-                  </form>
+                  {!publicDemo && (
+                    <form
+                      action={async (formData: FormData) => {
+                        "use server";
+                        await declineFleetJob(j.id, String(formData.get("reason") ?? ""));
+                      }}
+                      className="flex gap-2"
+                    >
+                      <input name="reason" placeholder={t.jobs.reasonPlaceholder} aria-label={t.jobs.reasonLabel} className="field mt-0 flex-1" />
+                      <button type="submit" className="rounded-lg border border-red-700 px-4 text-sm font-semibold text-red-700 transition hover:bg-red-50">
+                        {t.jobs.decline}
+                      </button>
+                    </form>
+                  )}
                 </div>
               );
             })}
@@ -373,9 +402,11 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
             </ul>
           )}
           <p className="mb-3 text-xs text-muted">{t.team.inviteNote}</p>
-          <form action={generateFleetInvite} className="mb-3">
-            <button type="submit" className="btn-primary">{t.team.createInvite}</button>
-          </form>
+          {!publicDemo && (
+            <form action={generateFleetInvite} className="mb-3">
+              <button type="submit" className="btn-primary">{t.team.createInvite}</button>
+            </form>
+          )}
           {invites.length > 0 && (
             <ul className="flex flex-col gap-1 text-xs">
               {invites.map((inv) => {

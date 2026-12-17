@@ -16,7 +16,7 @@
 
 **Tech Stack:** Expo SDK 58, React Native 0.88, TypeScript strict, react-native-svg 15, `@expo-google-fonts/archivo` + `@expo-google-fonts/ibm-plex-sans` + `@expo-google-fonts/ibm-plex-mono` (JS-only; they work in Expo Go through `expo-font`).
 
-**Spec:** `docs/superpowers/specs/2026-10-30-sol-redesign-design.md` (approved). Visual source of truth: `design-explorations/sol/index.html`. Open it in a browser and read the source sections cited per task.
+**Spec:** `docs/superpowers/specs/2026-10-30-sol-redesign-design.md` (approved). Visual source of truth: `docs/design/explorations/sol/index.html`. Open it in a browser and read the source sections cited per task.
 
 ## Global Constraints
 
@@ -213,7 +213,7 @@ Expected: exit 0.
 
 - [ ] **Step 1: Add the strings to all 5 dictionaries**
 
-Turkish and English copy comes from the mockup's `TL` object (`design-explorations/sol/index.html` around line 1711, keys `t1 t1s t2 t2s svcq o1 o2 o3 sub pilot fleet`). Map them:
+Turkish and English copy comes from the mockup's `TL` object (`docs/design/explorations/sol/index.html` around line 1711, keys `t1 t1s t2 t2s svcq o1 o2 o3 sub pilot fleet`). Map them:
 
 | Mockup key | App key |
 |---|---|
@@ -317,4 +317,4 @@ Expected:
 
 - [ ] **Step 1:** Run `cd callusta-app && npx tsc --noEmit && node scripts/test-welcome-choice.mjs`. Expected: exit 0 and `welcomeChoice: ok`.
 - [ ] **Step 2:** Run through the app in Expo Go on the emulator: Welcome (all 5 languages) → Sürücü → Auth → back → Usta → each service → Auth. Then the demo-menu scenarios 1–7, to confirm the restyled buttons didn't break other screens. Capture screenshots of Welcome TR, Welcome AR, and one other screen with `PrimaryButton`.
-- [ ] **Step 3:** Write a short note in `design-explorations/sol/NOTES.md` under a new heading "Implemented in app (Phase 1–2)": what shipped, plus any deviation from the mockup and why.
+- [ ] **Step 3:** Write a short note in `docs/design/explorations/sol/NOTES.md` under a new heading "Implemented in app (Phase 1–2)": what shipped, plus any deviation from the mockup and why.

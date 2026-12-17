@@ -3,11 +3,11 @@
 import { useState } from "react";
 
 /** Password input with a show/hide toggle (auth pages). */
-export function PasswordField({ autoComplete, minLength, show, hide }: { autoComplete: string; minLength?: number; show: string; hide: string }) {
+export function PasswordField({ autoComplete, minLength, show, hide, id, invalid, describedBy }: { autoComplete: string; minLength?: number; show: string; hide: string; id?: string; invalid?: boolean; describedBy?: string }) {
   const [shown, setShown] = useState(false);
   return (
     <div className="relative">
-      <input name="password" type={shown ? "text" : "password"} required minLength={minLength} autoComplete={autoComplete} className="field pr-20" />
+      <input id={id} name="password" aria-invalid={invalid} aria-describedby={describedBy} type={shown ? "text" : "password"} required minLength={minLength} autoComplete={autoComplete} className="field pr-20" />
       <button
         type="button"
         onClick={() => setShown((v) => !v)}

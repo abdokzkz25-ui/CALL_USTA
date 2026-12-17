@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, "feat/**"]
+    branches: [main, Aymen-USTA, "feat/**"]
 
 permissions:
   contents: read
@@ -30,10 +30,13 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npm run build:vinext
       - run: npm run build
         env:
           # CI has no Supabase env; production builds refuse implicit demo mode.
           NEXT_PUBLIC_DEMO: "1"
+          # Non-production signing key for the public-demo build exercised in CI.
+          DEMO_SESSION_SECRET: "ci-only-demo-session-secret-not-for-deploy"
 
   app:
     runs-on: ubuntu-latest
@@ -115,5 +118,11 @@ jobs:
       - run: supabase start
       - run: supabase db reset
       - run: supabase test db
+      - name: Test concurrent tow claims
+        run: |
+          set -a
+          eval "$(supabase status -o env)"
+          set +a
+          node scripts/test-tow-claim-concurrency.mjs
       - if: always()
         run: supabase stop --no-backup

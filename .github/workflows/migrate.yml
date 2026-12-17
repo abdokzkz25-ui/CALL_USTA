@@ -37,6 +37,6 @@ jobs:
           version: 2.122.1
       - run: supabase link --project-ref kpsvgvwamfhzhqbyflvd
       - if: ${{ inputs.dry_run || startsWith(github.ref, 'refs/tags/db-dryrun-') }}
-        run: supabase db push --dry-run
+        run: supabase db push --include-all --dry-run
       - if: ${{ (github.event_name == 'workflow_dispatch' && !inputs.dry_run) || startsWith(github.ref, 'refs/tags/db-apply-') }}
-        run: supabase db push
+        run: supabase db push --include-all

@@ -2,14 +2,14 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured, siteUrl } from "@/lib/supabase/config";
+import { isPublicDemoBuild, isSupabaseConfigured, siteUrl } from "@/lib/supabase/config";
 import { getLang } from "../get-lang";
 import { AUTH_DICT } from "../auth-i18n";
 
 // No role is sent: handle_new_user() creates a plain profile, and the user picks
 // driver/mechanic/towing_company at /onboarding/role (set_initial_role).
 export async function signUp(_prev: { error: string | null; success: boolean }, formData: FormData) {
-  if (!isSupabaseConfigured()) redirect("/login");
+  if (isPublicDemoBuild() || !isSupabaseConfigured()) redirect("/login");
   const t = AUTH_DICT[await getLang()].signup;
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");

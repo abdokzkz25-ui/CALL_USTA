@@ -1,7 +1,7 @@
 -- 0030: provider profile rows, fleet_id trigger, atomic claim/quote RPCs, push triggers (no-op without Vault secrets).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'd@test.local',  '{"role":"driver"}'),
@@ -43,6 +43,7 @@ select results_eq(
   'driver cannot reassign an existing job to a fleet'
 );
 reset role;
+select is((select fleet_id from public.jobs where id = 'aaaaaaaa-1111-0000-0000-000000000001'), null, 'update keeps fleet_id sourced from the driver profile');
 insert into public.jobs (id, driver_id, status, request_type) values
   ('aaaaaaaa-1111-0000-0000-000000000002', 'dddddddd-0000-0000-0000-000000000004', 'requested', 'repair');
 select is((select fleet_id from public.jobs where id = 'aaaaaaaa-1111-0000-0000-000000000002'), 'ffffffff-0000-0000-0000-00000000000f'::uuid, 'fleet driver job gets the fleet id');
@@ -68,7 +69,8 @@ set local request.jwt.claims = '{"sub":"99999999-0000-0000-0000-000000000006","r
 select throws_ok($$select public.claim_job('aaaaaaaa-1111-0000-0000-000000000001', 'repair', 100, 200, 'c')$$, 'P0001', 'lost_race', 'second mechanic loses the race');
 
 set local request.jwt.claims = '{"sub":"eeeeeeee-0000-0000-0000-000000000005","role":"authenticated"}';
-select lives_ok($$select public.claim_job('aaaaaaaa-1111-0000-0000-000000000004', 'tow', null, null, null, '[{"key":"tow","amount":80}]', 80)$$, 'towing company claims + quotes');
+select throws_ok($$select public.claim_job('aaaaaaaa-1111-0000-0000-000000000004', 'tow', null, null, null, '[{"key":"tow","amount":80}]', 80)$$,
+  '42501', 'Tow assignments must use the authorized towing RPC.', 'legacy claim_job cannot bypass the towing assignment RPC');
 reset role;
 
 select is((select status::text || '/' || mechanic_id::text from public.jobs where id = 'aaaaaaaa-1111-0000-0000-000000000001'), 'range_proposed/cccccccc-0000-0000-0000-000000000003', 'solo claim -> range_proposed');
@@ -76,7 +78,7 @@ select is((select status::text from public.jobs where id = 'aaaaaaaa-1111-0000-0
 select is((select status::text from public.jobs where id = 'aaaaaaaa-1111-0000-0000-000000000003'), 'quoted', 'tow claim -> quoted');
 select is((select count(*)::int from public.quotes where job_id = 'aaaaaaaa-1111-0000-0000-000000000003' and status = 'pending'), 1, 'tow claim wrote its quote');
 select is((select dropoff_address from public.jobs where id = 'aaaaaaaa-1111-0000-0000-000000000003'), 'S', 'drop-off is the mechanic shop');
-select is((select towing_company_id from public.quotes where job_id = 'aaaaaaaa-1111-0000-0000-000000000004'), 'eeeeeeee-0000-0000-0000-000000000005'::uuid, 'tow-company quote carries towing_company_id');
+select is((select count(*)::int from public.quotes where job_id = 'aaaaaaaa-1111-0000-0000-000000000004'), 0, 'blocked legacy tow claim does not create a quote');
 
 -- ===== accept / decline =====
 set local role authenticated;
@@ -85,10 +87,13 @@ select throws_ok($$select public.accept_quote('aaaaaaaa-1111-0000-0000-000000000
 set local request.jwt.claims = '{"sub":"aaaaaaaa-0000-0000-0000-000000000001","role":"authenticated"}';
 select lives_ok($$select public.accept_quote('aaaaaaaa-1111-0000-0000-000000000003')$$, 'driver accepts quote');
 select throws_ok($$select public.accept_quote('aaaaaaaa-1111-0000-0000-000000000003')$$, 'P0001', 'lost_race', 'second accept loses');
-select lives_ok($$select public.decline_quote('aaaaaaaa-1111-0000-0000-000000000004', 'too_expensive')$$, 'driver declines quote (also fires push triggers without secrets)');
+select throws_ok($$select public.decline_quote('aaaaaaaa-1111-0000-0000-000000000004', 'too_expensive')$$,
+  'P0001', 'lost_race', 'driver cannot decline a quote from the blocked legacy tow claim');
 reset role;
 select is((select status::text from public.jobs where id = 'aaaaaaaa-1111-0000-0000-000000000003') || '/' || (select status::text from public.quotes where job_id = 'aaaaaaaa-1111-0000-0000-000000000003'), 'accepted/accepted', 'job + quote accepted together');
-select is((select status::text from public.jobs where id = 'aaaaaaaa-1111-0000-0000-000000000004') || '/' || (select status::text from public.quotes where job_id = 'aaaaaaaa-1111-0000-0000-000000000004'), 'cancelled/declined', 'job cancelled + quote declined together');
+select is((select status::text from public.jobs where id = 'aaaaaaaa-1111-0000-0000-000000000004') || '/' ||
+  (select count(*)::text from public.quotes where job_id = 'aaaaaaaa-1111-0000-0000-000000000004'),
+  'requested/0', 'blocked legacy tow claim leaves job open without a quote');
 
 -- ===== submit_quote: one quote per assessment =====
 set local role authenticated;

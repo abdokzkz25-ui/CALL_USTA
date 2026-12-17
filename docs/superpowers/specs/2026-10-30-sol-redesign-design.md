@@ -1,7 +1,7 @@
 # Sol redesign: moving the chosen design into the mobile app
 
 **Date:** 2026-10-30
-**Visual spec:** `design-explorations/sol/index.html` (open it in a browser, it's clickable). The rationale and RN mapping are in `design-explorations/sol/NOTES.md`, rounds 1–4. Round 4 overrides round 3 wherever they conflict.
+**Visual spec:** `docs/design/explorations/sol/index.html` (open it in a browser, it's clickable). The rationale and RN mapping are in `docs/design/explorations/sol/NOTES.md`, rounds 1–4. Round 4 overrides round 3 wherever they conflict.
 **Scope:** `callusta-app/` only. The back office already got its matching changes: no self-serve fleet signup, and a "request a fleet account" form.
 
 ## Why

@@ -18,6 +18,9 @@ export async function signIn(_prevState: { error: string | null }, formData: For
     const { error } = await (await createClient()).auth.signInWithPassword({ email, password });
     if (error) return { error: AUTH_DICT[await getLang()].login.error };
     const profile = await getProfile();
+    if (profile?.account_status === "suspended") {
+      return { error: AUTH_DICT[await getLang()].login.suspended };
+    }
     redirect(!profile || !profile.role_chosen ? "/onboarding/role" : roleHome(profile.role));
   }
 

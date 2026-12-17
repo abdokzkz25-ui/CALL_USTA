@@ -1,4 +1,4 @@
-// Generated from the Sol mockup scene paths (design-explorations/sol/index.html).
+// Generated from the Sol mockup scene paths (docs/design/explorations/sol/index.html).
 // Points are evenly spaced by arc length in the 390×384 scene space.
 
 /** VAN, length 280.7: [x, y, angleDeg, scaleX] at f = 0..1 */
