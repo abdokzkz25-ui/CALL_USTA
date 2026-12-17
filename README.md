@@ -67,11 +67,18 @@ _Download link: coming soon._
 
 ```text
 CALL_USTA/
+├── AGENTS.md              Rules every coding agent reads first
+├── .claude/agents/        The five agent roles: researcher, coder, tester, reviewer, integrator
 ├── callusta-app/          Mobile app (Expo, React Native)
 ├── callusta-backoffice/   Web app (Next.js) and the shared database
-│   ├── src/               Pages, server actions and data access
+│   ├── src/               Pages, server actions, data access and the AI agents
 │   └── supabase/          Migrations and database tests
-├── docs/                  Product, architecture, design and operations
+├── e2e/                   Whole-system test: both apps against one database
+├── docs/
+│   ├── agents/            How the agents hand work to each other (PROTOCOL.md)
+│   ├── superpowers/       Specs (what to build) and plans (step by step)
+│   ├── adr/               Architecture decisions
+│   └── STATUS.md          What is done, what is left, how to do it
 └── .github/workflows/     CI, migrations, backups and keep-alive
 ```
 
