@@ -10,6 +10,9 @@ export type RootStackParamList = {
   ForgotPassword: { role: Role };
   ResetPassword: undefined;
   RolePicker: undefined;
+  // Details a first Google sign-in skipped. vehicleOnly: the driver only has to
+  // add their vehicle. edit: opened from Settings.
+  ProfileSetup: { role: Role; vehicleOnly?: boolean; edit?: boolean; offersTowing?: boolean };
   Home: undefined;
   Matching: undefined;
   Quote: undefined;

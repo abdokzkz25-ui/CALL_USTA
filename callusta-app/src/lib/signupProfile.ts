@@ -1,4 +1,5 @@
 import type { EmploymentType } from '../data/fixtures';
+import { vehicleTypes, type VehicleType } from './vehicle';
 
 export type TowVehicleType = 'flatbed' | 'wheelLift' | 'heavyDuty';
 
@@ -9,6 +10,8 @@ export type LiveSignupProfile =
       employmentType: EmploymentType;
       fleetName: string;
       fleetDot: string;
+      /** Missing on sign-ups that were waiting for their email link when this was added. */
+      truckType?: VehicleType | null;
       truckMake: string;
       truckModel: string;
       truckYear: string;
@@ -51,6 +54,7 @@ export function isLiveSignupProfile(value: unknown): value is LiveSignupProfile 
       && (value.employmentType === 'owner-operator' || value.employmentType === 'company-driver')
       && typeof value.fleetName === 'string'
       && typeof value.fleetDot === 'string'
+      && (value.truckType == null || vehicleTypes.some((x) => x === value.truckType))
       && typeof value.truckMake === 'string'
       && typeof value.truckModel === 'string'
       && typeof value.truckYear === 'string'

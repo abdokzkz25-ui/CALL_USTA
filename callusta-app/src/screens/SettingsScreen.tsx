@@ -51,11 +51,18 @@ export default function SettingsScreen({ navigation, route }: Props) {
 
         <Text style={[styles.sectionTitle, { textAlign: isRTL ? 'right' : 'left' }]}>{t('settings.account')}</Text>
         {role === 'driver' && (
-          <Pressable onPress={() => navigation.navigate('RepairHistory')}>
-            <Card style={[styles.row, { paddingVertical: 14 }, isRTL && styles.rowReverse]}>
-              <Text style={styles.rowText}>{t('settings.repairHistory')}</Text>
-            </Card>
-          </Pressable>
+          <>
+            <Pressable onPress={() => navigation.navigate('ProfileSetup', { role: 'driver', vehicleOnly: true, edit: true })}>
+              <Card style={[styles.row, { paddingVertical: 14 }, isRTL && styles.rowReverse]}>
+                <Text style={styles.rowText}>{t('vehicle.mine')}</Text>
+              </Card>
+            </Pressable>
+            <Pressable onPress={() => navigation.navigate('RepairHistory')}>
+              <Card style={[styles.row, { paddingVertical: 14 }, isRTL && styles.rowReverse]}>
+                <Text style={styles.rowText}>{t('settings.repairHistory')}</Text>
+              </Card>
+            </Pressable>
+          </>
         )}
         <Pressable onPress={() => navigation.navigate('ResetPassword')}>
           <Card style={[styles.row, { paddingVertical: 14 }, isRTL && styles.rowReverse]}>

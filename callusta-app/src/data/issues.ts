@@ -4,6 +4,8 @@
 // mechanic or dispatcher actually uses for each. Ids map to i18n keys
 // (`category.<id>` and `issue.<categoryId>.<subId>`) so the picker is
 // fully translated, not just the top-level chips.
+import type { FinishedJob } from './fixtures';
+
 export type IssueCategoryId = 'electrical' | 'engine' | 'brakes' | 'tire' | 'diesel' | 'transmission' | 'trailer' | 'reefer';
 
 export const issueCategoryIds: IssueCategoryId[] = [
@@ -32,6 +34,12 @@ export const subissueIdsByCategory: Record<IssueCategoryId, string[]> = {
  * translation function and the ids captured on Home — never a hardcoded
  * English string, so it re-renders correctly in whatever language is
  * active wherever it's shown (Quote, MechanicJob, MechanicTracking). */
+/** Title of a finished job in a list. */
+export function finishedJobTitle(t: (key: string) => string, j: FinishedJob): string {
+  if (j.titleKey) return t(j.titleKey);
+  return j.isTow && !j.category ? t('towingDashboard.towOnlyTag') : describeIssue(t, j.category ?? null, j.subcategory ?? null, '').summary;
+}
+
 export function describeIssue(
   t: (key: string, vars?: Record<string, string | number>) => string,
   categoryId: IssueCategoryId | null,

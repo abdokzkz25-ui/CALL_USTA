@@ -1,7 +1,7 @@
 // Makes `new URL()` work in React Native (used to parse join-fleet links).
 import 'react-native-url-polyfill/auto';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
@@ -18,15 +18,19 @@ import { Archivo_700Bold, Archivo_800ExtraBold } from '@expo-google-fonts/archiv
 import { IBMPlexSans_400Regular, IBMPlexSans_600SemiBold, IBMPlexSans_700Bold } from '@expo-google-fonts/ibm-plex-sans';
 import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';
 import { RootStackParamList } from './src/navigation/types';
-import { I18nProvider } from './src/i18n';
+import { I18nProvider, useI18n } from './src/i18n';
 import { ToastHost } from './src/components/Toast';
-import { setPendingInviteToken } from './src/lib/fleetInvite';
+import { redeemPendingInviteIfAny, setPendingInviteToken } from './src/lib/fleetInvite';
+import { resolveEntry } from './src/lib/account';
+import type { Entry } from './src/lib/entryRoute';
+import { colors } from './src/theme';
 import { parseRecoveryLink } from './src/lib/authLinks';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import AuthScreen from './src/screens/AuthScreen';
 import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
 import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
 import RolePickerScreen from './src/screens/RolePickerScreen';
+import ProfileSetupScreen from './src/screens/ProfileSetupScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import MatchingScreen from './src/screens/MatchingScreen';
 import QuoteScreen from './src/screens/QuoteScreen';
@@ -63,9 +67,21 @@ function extractJoinFleetToken(url: string): string | null {
   }
 }
 
+// Without a connection, do not hold the first screen longer than this.
+const START_TIMEOUT_MS = 8000;
+
+export default function App() {
+  return (
+    <I18nProvider>
+      <Root />
+    </I18nProvider>
+  );
+}
+
 // Demo mode — accounts live in memory, so every launch starts signed out
 // on Welcome (see src/lib/demoAuth.ts).
-export default function App() {
+function Root() {
+  const { t } = useI18n();
   // Sol design fonts. On a load error we still render: text falls back to
   // the system font rather than leaving the app stuck on a blank screen.
   const [fontsLoaded, fontError] = useFonts({
@@ -82,39 +98,46 @@ export default function App() {
     navigationRef.navigate('ResetPassword');
   }, [openReset, navReady]);
 
-  // Driver join-link: store the token immediately (survives a cold start,
-  // see src/lib/fleetInvite.ts) and,
-  // if navigation is already mounted (the normal warm-app case — a
-  // backgrounded/running app the driver taps the link from), jump
-  // straight to a pre-filled signup instead of Welcome.
+  // Emailed password-reset link: sign in with its tokens, then ask for the
+  // new password. Held until the navigator is ready on a cold start.
+  const applyRecoveryUrl = async (url: string) => {
+    const tokens = parseRecoveryLink(url);
+    if (!tokens || !supabase) return;
+    const { error } = await supabase.auth.setSession(tokens);
+    if (!error) setOpenReset(true);
+  };
+  // Driver join-link while the app is open: join right away when signed in,
+  // else go to the sign-up form. The token is stored first, so it survives.
   useEffect(() => {
-    const applyJoinFleetUrl = async (url: string) => {
+    const open = async (url: string) => {
       const token = extractJoinFleetToken(url);
-      if (!token) return;
-      await setPendingInviteToken(token);
-      if (navigationRef.isReady()) {
-        navigationRef.navigate('Auth', { role: 'driver', inviteToken: token });
+      if (token) {
+        await setPendingInviteToken(token);
+        if (liveUserId()) await redeemPendingInviteIfAny(t);
+        else if (navigationRef.isReady()) navigationRef.navigate('Auth', { role: 'driver', inviteToken: token });
       }
+      await applyRecoveryUrl(url);
     };
-    // Emailed password-reset link: sign in with its tokens, then ask for the
-    // new password. Held until the navigator is ready on a cold start.
-    const applyRecoveryUrl = async (url: string) => {
-      const tokens = parseRecoveryLink(url);
-      if (!tokens || !supabase) return;
-      const { error } = await supabase.auth.setSession(tokens);
-      if (!error) setOpenReset(true);
-    };
-    const open = (url: string) => { void applyJoinFleetUrl(url); void applyRecoveryUrl(url); };
-    const sub = Linking.addEventListener('url', ({ url }) => open(url));
-    Linking.getInitialURL().then((url) => { if (url) open(url); });
+    const sub = Linking.addEventListener('url', ({ url }) => { void open(url); });
     return () => sub.remove();
-  }, []);
+  }, [t]);
 
-  // Seed the sync live-user id from the stored session BEFORE any screen renders,
-  // so a restored session is never mistaken for "signed out".
-  const [userReady, setUserReady] = useState(!supabase);
+  // Before any screen renders: the stored session (so it is never mistaken for
+  // "signed out"), the link that opened the app, then the screen this person
+  // left. undefined = still looking, null = start on Welcome.
+  const [entry, setEntry] = useState<Entry | null | undefined>(supabase ? undefined : null);
   useEffect(() => {
-    initLiveUser().finally(() => setUserReady(true));
+    const start = async () => {
+      await initLiveUser();
+      const url = await Linking.getInitialURL();
+      const token = url && extractJoinFleetToken(url);
+      if (token) await setPendingInviteToken(token);
+      if (url) await applyRecoveryUrl(url);
+      return liveUserId() ? resolveEntry(t) : null;
+    };
+    const timeout = new Promise<null>((done) => setTimeout(() => done(null), START_TIMEOUT_MS));
+    Promise.race([start(), timeout]).catch(() => null).then((e) => setEntry((now) => now ?? e));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Live session -> register the push token; notification taps open the relevant job flow.
@@ -162,39 +185,48 @@ export default function App() {
     return () => { auth.subscription.unsubscribe(); tap?.remove(); };
   }, []);
 
-  if ((!fontsLoaded && !fontError) || !userReady) return null;
+  if ((!fontsLoaded && !fontError) || entry === undefined) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper }}>
+        <ActivityIndicator color={colors.accentDark} />
+      </View>
+    );
+  }
 
   return (
-    <I18nProvider>
-      <NavigationContainer ref={navigationRef} onReady={() => setNavReady(true)}>
-        <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }} initialRouteName="Welcome">
-          <Stack.Screen name="Welcome" component={WelcomeScreen} />
-          <Stack.Screen name="Auth" component={AuthScreen} />
-          <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-          <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
-          <Stack.Screen name="RolePicker" component={RolePickerScreen} />
-          <Stack.Screen name="Home" component={HomeScreen} />
-          <Stack.Screen name="Matching" component={MatchingScreen} />
-          <Stack.Screen name="Quote" component={QuoteScreen} />
-          <Stack.Screen name="Tracking" component={TrackingScreen} />
-          <Stack.Screen name="Chat" component={ChatScreen} />
-          <Stack.Screen name="Payment" component={PaymentScreen} />
-          <Stack.Screen name="Invoice" component={InvoiceScreen} />
-          <Stack.Screen name="MechanicDashboard" component={MechanicDashboardScreen} />
-          <Stack.Screen name="MechanicJob" component={MechanicJobScreen} />
-          <Stack.Screen name="MechanicTracking" component={MechanicTrackingScreen} />
-          <Stack.Screen name="TowingCompanyDashboard" component={TowingCompanyDashboardScreen} />
-          <Stack.Screen name="TowingJob" component={TowingJobScreen} />
-          <Stack.Screen name="FleetApproval" component={FleetApprovalScreen} />
-          <Stack.Screen name="EdgeNoMechanic" component={EdgeNoMechanicScreen} />
-          <Stack.Screen name="EdgeDeclined" component={EdgeDeclinedScreen} />
-          <Stack.Screen name="EdgeFleetDeclined" component={EdgeFleetDeclinedScreen} />
-          <Stack.Screen name="Settings" component={SettingsScreen} />
-          <Stack.Screen name="RepairHistory" component={RepairHistoryScreen} />
-        </Stack.Navigator>
-        <ToastHost />
-        <StatusBar style="auto" />
-      </NavigationContainer>
-    </I18nProvider>
+    <NavigationContainer
+      ref={navigationRef}
+      onReady={() => setNavReady(true)}
+      initialState={entry ? { index: entry.routes.length - 1, routes: entry.routes } : undefined}
+    >
+      <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }} initialRouteName="Welcome">
+        <Stack.Screen name="Welcome" component={WelcomeScreen} />
+        <Stack.Screen name="Auth" component={AuthScreen} />
+        <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+        <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+        <Stack.Screen name="RolePicker" component={RolePickerScreen} />
+        <Stack.Screen name="ProfileSetup" component={ProfileSetupScreen} />
+        <Stack.Screen name="Home" component={HomeScreen} />
+        <Stack.Screen name="Matching" component={MatchingScreen} />
+        <Stack.Screen name="Quote" component={QuoteScreen} />
+        <Stack.Screen name="Tracking" component={TrackingScreen} />
+        <Stack.Screen name="Chat" component={ChatScreen} />
+        <Stack.Screen name="Payment" component={PaymentScreen} />
+        <Stack.Screen name="Invoice" component={InvoiceScreen} />
+        <Stack.Screen name="MechanicDashboard" component={MechanicDashboardScreen} />
+        <Stack.Screen name="MechanicJob" component={MechanicJobScreen} />
+        <Stack.Screen name="MechanicTracking" component={MechanicTrackingScreen} />
+        <Stack.Screen name="TowingCompanyDashboard" component={TowingCompanyDashboardScreen} />
+        <Stack.Screen name="TowingJob" component={TowingJobScreen} />
+        <Stack.Screen name="FleetApproval" component={FleetApprovalScreen} />
+        <Stack.Screen name="EdgeNoMechanic" component={EdgeNoMechanicScreen} />
+        <Stack.Screen name="EdgeDeclined" component={EdgeDeclinedScreen} />
+        <Stack.Screen name="EdgeFleetDeclined" component={EdgeFleetDeclinedScreen} />
+        <Stack.Screen name="Settings" component={SettingsScreen} />
+        <Stack.Screen name="RepairHistory" component={RepairHistoryScreen} />
+      </Stack.Navigator>
+      <ToastHost />
+      <StatusBar style="auto" />
+    </NavigationContainer>
   );
 }

@@ -1,20 +1,20 @@
 // Pure DB-row -> app-type mappers for the Supabase repositories. No
 // react-native / supabase imports so a plain tsx script can test them.
 import type { JobRow, MechanicSelf, OpenPoolJob, MatchedProvider, QuoteView } from './jobsRepository';
-import type { ChatMessage, Coord, LineItem } from './fixtures';
+import type { ChatMessage, Coord, FinishedJob, LineItem } from './fixtures';
 import { haversineKm } from '../lib/geo';
 
 type Row = Record<string, any>;
 // numeric columns can arrive as strings depending on the client path.
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 
-/** jobs row -> JobRow. Columns already match; only numerics/arrays are normalised.
- * description_tr / safety_flags have no DB column yet, so they stay absent. */
+/** jobs row -> JobRow. Columns already match; only numerics/arrays are normalised. */
 export function mapJob(r: Row): JobRow {
   return {
     ...r,
     photos: r.photos ?? [],
     videos: r.videos ?? [],
+    safety_flags: r.safety_flags ?? [],
     lat: num(r.lat),
     lng: num(r.lng),
     tow_fee: num(r.tow_fee),
@@ -33,6 +33,7 @@ export function mapPoolJob(r: Row): OpenPoolJob {
     request_type: j.request_type, mobility: j.mobility,
     released_to_towing_companies: j.released_to_towing_companies,
     released_to_towing_mechanics: j.released_to_towing_mechanics,
+    vehicle: j.vehicle,
   };
 }
 
@@ -84,6 +85,24 @@ export function mapQuoteView(job: JobRow, q: Row, provider: MatchedProvider): Qu
     total: Number(q.total),
     status: q.status,
   };
+}
+
+/** Completed jobs + their accepted quotes, reviews and people -> history rows. */
+export function mapFinished(jobs: Row[], quotes: Row[], reviews: Row[], people: Row[]): FinishedJob[] {
+  return jobs.map((j) => {
+    const at = new Date(j.created_at);
+    return {
+      id: j.id,
+      date: `${String(at.getDate()).padStart(2, '0')}.${String(at.getMonth() + 1).padStart(2, '0')}`,
+      category: j.category,
+      subcategory: j.subcategory,
+      isTow: j.request_type !== 'repair',
+      mechanicName: people.find((p) => p.id === j.mechanic_id)?.full_name ?? null,
+      total: num(quotes.find((q) => q.job_id === j.id && q.status === 'accepted')?.total) ?? 0,
+      method: j.fleet_id ? 'fleet' : 'cash', // ADR-004: cash, or billed to the fleet
+      rating: num(reviews.find((r) => r.job_id === j.id)?.rating),
+    };
+  });
 }
 
 /** ADR-12/§7.4 — a handed-off job's quote carries the original mechanic's

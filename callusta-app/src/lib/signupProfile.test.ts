@@ -16,6 +16,10 @@ assert(isLiveSignupProfile({
   truckPlate: 'ABC123',
 }), 'valid driver signup profile should be accepted');
 
+const driver = { role: 'driver', inviteToken: false, employmentType: 'owner-operator', fleetName: '', fleetDot: '', truckMake: 'MAN', truckModel: 'TGX', truckYear: '2022', truckPlate: '34 ABC 123' };
+assert(isLiveSignupProfile({ ...driver, truckType: 'tractor' }), 'vehicle type should be accepted');
+assert(!isLiveSignupProfile({ ...driver, truckType: 'spaceship' }), 'unknown vehicle type should be rejected');
+
 assert(!isLiveSignupProfile({
   role: 'driver',
   inviteToken: false,

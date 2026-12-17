@@ -4,9 +4,8 @@ import { Text, View } from 'react-native';
 import { RootStackParamList } from '../navigation/types';
 import { Screen, TopBar, PrimaryButton, Muted } from '../components/ui';
 import { useI18n } from '../i18n';
-import { appRoles, roleHome } from '../lib/roleRoute';
-import { chooseInitialRole } from '../lib/googleAuth';
-import { redeemPendingInviteIfAny } from '../lib/fleetInvite';
+import { appRoles } from '../lib/roleRoute';
+import { resetTo, startAccount } from '../lib/account';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RolePicker'>;
 
@@ -18,11 +17,10 @@ export default function RolePickerScreen({ navigation }: Props) {
   const labelKey = { driver: 'welcome.driverTitle', mechanic: 'welcome.mechanicTitle', towing_company: 'welcome.towingTitle' } as const;
   const pick = async (role: (typeof appRoles)[number]) => {
     setBusy(true);
-    const ok = await chooseInitialRole(role);
+    const entry = await startAccount(role, t).catch(() => null);
     setBusy(false);
-    if (!ok) return setError(true);
-    if (role === 'driver') await redeemPendingInviteIfAny(t);
-    navigation.reset({ index: 0, routes: [{ name: roleHome(role) }] });
+    if (!entry) return setError(true);
+    resetTo(navigation, entry);
   };
   return (
     <Screen navigation={navigation}>

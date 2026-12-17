@@ -4,7 +4,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { JobsRepository, MechanicRepository, TowingCompanyRepository, JobRow, JobStatus, PriceRange, RepairLocation } from './jobsRepository';
 import { currentRequest, resetCurrentRequest, driverCoord, paymentState, handoffTravelFee, diagnosticHandoffRate, LineItem, Coord } from './fixtures';
-import { mapJob, mapPoolJob, filterNear, mapChat, mapProvider, mapQuoteView, mapMechanicSelf, withHandoffLines } from './supabaseMappers';
+import { mapJob, mapPoolJob, filterNear, mapChat, mapProvider, mapQuoteView, mapMechanicSelf, mapFinished, withHandoffLines } from './supabaseMappers';
 
 /** The single "active job" pointer lives in jobsRepository.ts; shared via this. */
 export type ActiveJob = { get(): string | null; set(id: string | null): void };
@@ -98,6 +98,20 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
     else if (job.request_type === 'tow_only' && job.related_job_id) ok(await sb.rpc('advance_repair_after_tow_delivery', { completed_tow_job_id: job.id }));
     active.set(null);
   };
+  /** Completed jobs where this person is the driver / the mechanic. */
+  const finished = async (mine: 'driver_id' | 'mechanic_id', limit: number) => {
+    const jobs = ok(await sb.from('jobs').select('id, category, subcategory, request_type, fleet_id, mechanic_id, created_at')
+      .eq(mine, uid()).eq('status', 'completed').order('created_at', { ascending: false }).limit(limit));
+    if (!jobs.length) return [];
+    const ids = jobs.map((j) => j.id);
+    const ustas = [...new Set(jobs.map((j) => j.mechanic_id).filter(Boolean))] as string[];
+    const [quotes, reviews, people] = await Promise.all([
+      sb.from('quotes').select('job_id, total, status').in('job_id', ids).then(ok),
+      sb.from('reviews').select('job_id, rating').in('job_id', ids).then(ok),
+      mine === 'driver_id' && ustas.length ? sb.from('profiles').select('id, full_name').in('id', ustas).then(ok) : [],
+    ]);
+    return mapFinished(jobs, quotes, reviews, people);
+  };
   const quoteTotal = async () => {
     const id = active.get();
     const q = id ? await latestQuote(id) : null;
@@ -111,10 +125,12 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
       const row = ok(
         await sb.from('jobs').insert({
           driver_id: driverId,
-          // fleet_id is set by the before-insert trigger (0030) from the driver's profile.
+          // fleet_id (0030) and the vehicle (20261217210000) are set by before-insert triggers.
           category: isTow ? null : currentRequest.categoryId,
           subcategory: isTow ? null : currentRequest.subissueId,
           description: currentRequest.description || null,
+          description_tr: currentRequest.descriptionTr?.slice(0, 2000) ?? null,
+          safety_flags: currentRequest.safetyFlags ?? [],
           blocking_traffic: currentRequest.blockingTraffic,
           mobility: currentRequest.mobility,
           request_type: currentRequest.requestType,
@@ -205,6 +221,7 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
       active.set(null);
       resetCurrentRequest();
     },
+    listHistory: () => finished('driver_id', 100),
   };
 
   /** Best-effort: job-media bucket, `<jobId>/<name>` (0006). A failed upload never blocks the request. */
@@ -266,6 +283,7 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
     async listMyJobs() {
       return ok(await sb.from('jobs').select('*').eq('mechanic_id', uid()).not('status', 'in', '(completed,cancelled)').order('created_at', { ascending: false })).map(mapJob);
     },
+    listRecentEarnings: () => finished('mechanic_id', 3),
     async advanceToEnRoute() {
       await patchActive({ status: 'mechanic_en_route' });
     },
@@ -317,6 +335,10 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
     async getFollowUpJob(originalJobId: string) {
       const r = ok(await sb.from('jobs').select('*').eq('related_job_id', originalJobId).limit(1).maybeSingle());
       return r ? mapJob(r) : null;
+    },
+    async getVehiclePlate(job: JobRow): Promise<string | null> {
+      if (!job.vehicle_id) return null;
+      return ok(await sb.from('vehicles').select('plate').eq('id', job.vehicle_id).maybeSingle())?.plate ?? null;
     },
     async getJobMediaUrls(job: JobRow) {
       const sign = async (p: string | undefined) => (p ? (await sb.storage.from('job-media').createSignedUrl(p, 3600)).data?.signedUrl ?? null : null);

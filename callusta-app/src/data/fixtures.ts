@@ -228,25 +228,28 @@ export const serviceRadiusOptions = [25, 50, 100, 150];
 export type MechanicAccount = { serviceRadiusKm: number; mobileCapable: boolean };
 export const mechanicAccount: MechanicAccount = { serviceRadiusKm: 50, mobileCapable: true };
 
-// `id` doubles as the i18n key under mechanicDashboard.earningJob.<id>.
-export type EarningRecord = { id: string; date: string; total: number };
-export const mechanicEarnings: EarningRecord[] = [
-  { id: 'e1', date: '20.10', total: 6750 },
-  { id: 'e2', date: '18.10', total: 8400 },
-  { id: 'e3', date: '15.10', total: 10850 },
-  { id: 'e4', date: '12.10', total: 5800 },
-  { id: 'e5', date: '09.10', total: 7700 },
-];
+/** One finished job, for the driver's history and the usta's recent payments. */
+export type FinishedJob = {
+  id: string;
+  date: string; // dd.mm
+  /** i18n key of a demo job's title; a real job is described by its category. */
+  titleKey?: string;
+  category?: IssueCategoryId | null;
+  subcategory?: string | null;
+  isTow?: boolean;
+  mechanicName: string | null;
+  total: number;
+  method: PaymentMethod;
+  rating: number | null;
+};
 
-// Driver-side completed-job history — the other side of the same jobs
-// mechanicEarnings reflects, shown back to the driver via the Repair
-// History screen (clock icon on Home). `id` doubles as the i18n key
-// under repairHistory.job.<id>.
-export type RepairHistoryRecord = { id: string; date: string; mechanicName: string; total: number; method: PaymentMethod; rating: number };
-export const driverRepairHistory: RepairHistoryRecord[] = [
-  { id: 'h1', date: '20.10', mechanicName: mechanics[0].name, total: 6750, method: 'cash', rating: 5 },
-  { id: 'h2', date: '18.10', mechanicName: mechanics[1].name, total: 8400, method: 'cash', rating: 4 },
-  { id: 'h3', date: '15.10', mechanicName: mechanics[2].name, total: 10850, method: 'fleet', rating: 5 },
-  { id: 'h4', date: '12.10', mechanicName: mechanics[0].name, total: 5800, method: 'cash', rating: 4 },
-  { id: 'h5', date: '09.10', mechanicName: mechanics[1].name, total: 7700, method: 'cash', rating: 5 },
+// Demo mode only: real accounts read their own jobs (supabaseRepositories.ts).
+const demoFinished = (side: 'repairHistory.job.h' | 'mechanicDashboard.earningJob.e'): FinishedJob[] => [
+  { id: '1', date: '20.10', titleKey: `${side}1`, mechanicName: mechanics[0].name, total: 6750, method: 'cash', rating: 5 },
+  { id: '2', date: '18.10', titleKey: `${side}2`, mechanicName: mechanics[1].name, total: 8400, method: 'cash', rating: 4 },
+  { id: '3', date: '15.10', titleKey: `${side}3`, mechanicName: mechanics[2].name, total: 10850, method: 'fleet', rating: 5 },
+  { id: '4', date: '12.10', titleKey: `${side}4`, mechanicName: mechanics[0].name, total: 5800, method: 'cash', rating: 4 },
+  { id: '5', date: '09.10', titleKey: `${side}5`, mechanicName: mechanics[1].name, total: 7700, method: 'cash', rating: 5 },
 ];
+export const demoRepairHistory = demoFinished('repairHistory.job.h');
+export const demoEarnings = demoFinished('mechanicDashboard.earningJob.e');

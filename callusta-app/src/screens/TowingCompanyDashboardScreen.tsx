@@ -6,7 +6,7 @@ import { Screen, Card, PrimaryButton, LangButton } from '../components/ui';
 import { Gear, Bolt } from '../components/Icon';
 import { colors } from '../theme';
 import { towingCompanyRepository, setPreviewJobId, OpenPoolJob } from '../data/jobsRepository';
-import { describeIssue } from '../data/issues';
+import { vehicleLabel } from '../lib/vehicle';
 import { notify } from '../components/Toast';
 import { signOutCurrent } from '../lib/signOut';
 import { useI18n } from '../i18n';
@@ -98,7 +98,6 @@ export default function TowingCompanyDashboardScreen({ navigation }: Props) {
         ) : (
           <Card>
             {openPool.map((job, i) => {
-              const issue = describeIssue(t, job.category, job.subcategory, job.description ?? '');
               return (
                 <Pressable
                   key={job.id}
@@ -110,6 +109,7 @@ export default function TowingCompanyDashboardScreen({ navigation }: Props) {
                     <Text style={styles.payJob}>
                       {job.request_type === 'tow_only' ? t('towingDashboard.towOnlyTag') : t('towingDashboard.towAndRepairTag')}
                     </Text>
+                    {job.vehicle && <Text style={styles.mutedSmall}>{vehicleLabel(job.vehicle, t)}</Text>}
                     {job.blocking_traffic && <Text style={styles.mutedSmall}>⚠ {t('towingDashboard.blockingTraffic')}</Text>}
                   </View>
                 </Pressable>

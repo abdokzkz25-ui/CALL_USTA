@@ -58,16 +58,30 @@ const see = (p: Page, text: string | RegExp) => p.getByText(text, { exact: typeo
 const inputs = (p: Page) => p.locator('input:visible, textarea:visible');
 
 type Service = 'svcRepair' | 'svcTow' | 'svcBoth';
-/** Signs a new person up through the phone app's own screens. */
-async function signUp(who: string, email: string, service?: Service, url = APP, before?: (p: Page) => Promise<void>) {
-  const p = await open(who, url);
+const ACTROS = { type: tr.vehicle.types.tractor, make: 'Mercedes-Benz', model: 'Actros', year: '2019', plate: '34 abc 123' };
+async function fillVehicle(p: Page, v: Partial<typeof ACTROS> = ACTROS) {
+  if (v.type) await tap(p, v.type);
+  for (const k of ['make', 'model', 'year', 'plate'] as const) {
+    if (v[k] != null) await p.getByPlaceholder(tr.vehicle[`${k}Placeholder`], { exact: true }).locator('visible=true').fill(v[k]);
+  }
+}
+const vehicles = (email: string) =>
+  backend.sql(`select v.type, v.make, v.model, v.year, v.plate from vehicles v join profiles p on p.id = v.driver_id where p.email = $1`, [email]);
+/** From Welcome to the login / sign-up screen. */
+async function toAuth(p: Page, service?: Service) {
   await tap(p, service ? tr.welcome.ustaTileSub : tr.welcome.driverTileSub);
   if (service) await tap(p, tr.welcome[service]);
   await p.getByRole('button').filter({ hasText: tr.welcome.continueAs }).last().click();
+}
+/** Signs a new person up through the phone app's own screens. */
+async function signUp(who: string, email: string, service?: Service, url = APP, before?: (p: Page) => Promise<void>) {
+  const p = await open(who, url);
+  await toAuth(p, service);
   await tap(p, tr.auth.signupTab);
   await inputs(p).nth(0).fill(who);
   await inputs(p).nth(1).fill(email);
   await inputs(p).nth(2).fill(PASSWORD);
+  if (!service) await fillVehicle(p);
   await before?.(p);
   await tap(p, tr.auth.createAccountBtn);
   await see(p, service === 'svcTow' ? tr.towingDashboard.openRequests : service ? tr.mechanicDashboard.openRequests : tr.home.sosLabel);
@@ -125,7 +139,7 @@ before(async () => {
   if (!process.env.SKIP_BUILD) {
     console.log('building the phone app');
     buildApp(ROOT, OUT, {
-      EXPO_PUBLIC_SUPABASE_URL: API, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON_KEY,
+      EXPO_PUBLIC_SUPABASE_URL: API, EXPO_PUBLIC_SUPABASE_ANON_KEY: ANON_KEY, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 'e2e',
       EXPO_PUBLIC_AGENTS_ENABLED: 'true', EXPO_PUBLIC_AGENTS_URL: APP, // passed on to the website below
     });
     console.log('building the website');
@@ -220,6 +234,14 @@ describe('whole system', { concurrency: 1 }, () => {
     assert.deepEqual(review, { rating: 4, comment: 'Hızlı ve temiz iş' });
     const [m] = await backend.sql(`select rating_avg::float avg, rating_count n from mechanic_profiles m join profiles p using (id) where p.email = 'hasan@e2e.test'`);
     assert.deepEqual(m, { avg: 4, n: 1 });
+
+    // Both see this job, not sample data.
+    await tap(usta, tr.mechanicTracking.backToDashboard);
+    await see(usta, `+${lira(7250)}`);
+    await driver.getByLabel(tr.repairHistory.title).locator('visible=true').last().click();
+    await see(driver, 'Hasan Usta');
+    await see(driver, new RegExp(tr.issue.tire.blowout));
+    assert.equal(await driver.getByText(tr.repairHistory.job.h1).count(), 0);
   });
 
   journey('2. fleet: the manager signs up on the web, invites a driver and approves both prices', {}, async () => {
@@ -257,6 +279,7 @@ describe('whole system', { concurrency: 1 }, () => {
 
     await manager.goto(`${WEB}/fleet?tab=pending`);
     await see(manager, web.jobs.gateRange);
+    await see(manager, /34 ABC 123/);
     await tap(manager, web.jobs.approve);
     await priceOnSite(usta, 5400);
     await see(driver, tr.fleetApproval.title);
@@ -422,26 +445,162 @@ describe('whole system', { concurrency: 1 }, () => {
     assert.equal(last, 429, 'rate limited after 5 calls a minute');
   });
 
-  // Known gap D1 (GAPS-AND-PLAN.md): getAccessToken() in agentsClient.ts returns
-  // null, so the server answers 401. Remove `todo` when that is fixed.
-  journey('9. the driver describes the breakdown to the AI assistant in the app', { todo: 'the app does not send the login token yet' }, async () => {
-    backend.onLlm(() => ({ category: 'tire', subcategory: 'blowout', descriptionTr: 'Lastik patlamış.', descriptionOriginal: 'Lastik patladı', canMove: 'unknown', serviceType: 'repair', safetyFlags: [], landmark: null, truckDetails: null, uncertainFields: [], followUpQuestions: [], offTopic: false }));
+  journey('9. the driver describes the breakdown to the AI assistant; the usta sees the summary and the warning', {}, async () => {
+    backend.onLlm(() => ({ category: 'tire', subcategory: 'blowout', descriptionTr: 'Lastik patlamış.', descriptionOriginal: 'Lastik patladı', canMove: 'unknown', serviceType: 'repair', safetyFlags: ['highway_shoulder'], landmark: null, truckDetails: null, uncertainFields: [], followUpQuestions: [], offTopic: false }));
     const driver = await signUp('Deniz AI', 'deniz@e2e.test');
-    driver.setDefaultTimeout(8000);
     await driver.getByLabel(tr.bot.talk).last().click();
     await driver.getByPlaceholder(tr.agent.typeHere).fill('lastik patladı');
     await tap(driver, tr.agent.send);
     await tap(driver, tr.agent.apply);
     await tap(driver, tr.home.sosLabel);
     await see(driver, tr.matching.title);
-    assert.equal((await job('deniz@e2e.test')).category, 'tire');
+    const j = await job('deniz@e2e.test');
+    assert.deepEqual([j.category, j.description_tr, j.safety_flags], ['tire', 'Lastik patlamış.', ['highway_shoulder']]);
+
+    const usta = await open('Hasan Usta', APP);
+    await logIn(usta, 'hasan@e2e.test', 'svcRepair');
+    await tap(usta, /Mercedes-Benz/); // only open requests show a vehicle
+    await see(usta, new RegExp(tr.agent.flag.highway_shoulder));
+    await see(usta, /Lastik patlamış\./);
+    await backend.sql(`update jobs set status = 'cancelled' where id = $1`, [j.id]);
+  });
+
+  journey('10. a driver must add a vehicle; the usta sees it, the plate only after taking the job', {}, async () => {
+    const driver = await open('Selim Sürücü', APP);
+    await toAuth(driver);
+    await tap(driver, tr.auth.signupTab);
+    await inputs(driver).nth(0).fill('Selim Sürücü');
+    await inputs(driver).nth(1).fill('selim@e2e.test');
+    await inputs(driver).nth(2).fill(PASSWORD);
+    await tap(driver, tr.auth.createAccountBtn);
+    await see(driver, tr.vehicle.missing);
+    await fillVehicle(driver, { ...ACTROS, year: '1890' });
+    await tap(driver, tr.auth.createAccountBtn);
+    await see(driver, tr.vehicle.badYear);
+    assert.equal((await backend.sql(`select 1 from profiles where email = 'selim@e2e.test'`)).length, 0, 'no account before the vehicle is right');
+    await fillVehicle(driver, { year: '2019' });
+    await tap(driver, tr.auth.createAccountBtn);
+    await see(driver, tr.home.sosLabel);
+    assert.deepEqual(await vehicles('selim@e2e.test'), [{ type: 'tractor', make: 'Mercedes-Benz', model: 'Actros', year: 2019, plate: '34 ABC 123' }]);
+
+    // Changed later, in Settings.
+    await driver.getByLabel(tr.settings.title).locator('visible=true').last().click();
+    await tap(driver, tr.vehicle.mine);
+    await driver.waitForFunction((ph) => [...document.querySelectorAll('input')].some((i) => i.placeholder === ph && i.value === 'Actros'), tr.vehicle.modelPlaceholder);
+    await fillVehicle(driver, { model: 'Arocs', plate: '34 xyz 77' });
+    await tap(driver, tr.vehicle.saveBtn);
+    await see(driver, tr.vehicle.saved);
+    assert.deepEqual((await vehicles('selim@e2e.test')).map((v: any) => [v.model, v.plate]), [['Arocs', '34 XYZ 77']], 'changed, not added twice');
+    await driver.reload();
+    await see(driver, tr.home.sosLabel);
+
+    await askForHelp(driver, tr.category.tire, tr.issue.tire.blowout);
+    const usta = await open('Hasan Usta', APP);
+    await logIn(usta, 'hasan@e2e.test', 'svcRepair');
+    await tap(usta, /Mercedes-Benz/); // only open requests show a vehicle
+    await see(usta, /Mercedes-Benz Arocs · 2019/);
+    assert.equal(await usta.getByText('34 XYZ 77').count(), 0, 'no plate before the job is taken');
+    await tap(usta, tr.mechanicJob.accept);
+    await inputs(usta).nth(0).fill('1000');
+    await inputs(usta).nth(1).fill('2000');
+    await inputs(usta).nth(2).fill('Bakmam lazım');
+    await tap(usta, tr.mechanicJob.sendRange);
+    await see(usta, fill(tr.vehicle.plate, { plate: '34 XYZ 77' }));
+    await backend.sql(`update jobs set status = 'cancelled' where id = $1`, [(await job('selim@e2e.test')).id]);
+  });
+
+  journey('11. sign up with Google: driver and usta, each asked once for what is missing', {}, async () => {
+    const google = (p: Page, email: string, name: string) => p.evaluate((v) => localStorage.setItem('e2e.google', v), JSON.stringify({ email, name }));
+    const driver = await open('Gül Sürücü', APP);
+    await toAuth(driver);
+    await tap(driver, tr.auth.continueWithGoogle); // closes the Google window
+    await driver.waitForTimeout(500);
+    await see(driver, tr.auth.continueWithGoogle);
+    await google(driver, 'gul@e2e.test', 'Gül Şahin');
+    await tap(driver, tr.auth.continueWithGoogle);
+    await see(driver, tr.vehicle.setupBody);
+
+    // Closing the app here does not skip the question.
+    await driver.reload();
+    await see(driver, tr.vehicle.setupBody);
+    await tap(driver, tr.vehicle.saveBtn);
+    await see(driver, tr.vehicle.missing);
+    await fillVehicle(driver);
+    await tap(driver, tr.vehicle.saveBtn);
+    await see(driver, tr.home.sosLabel);
+    const [p] = await backend.sql(`select full_name, role::text, role_chosen, employment_type::text from profiles where email = 'gul@e2e.test'`);
+    assert.deepEqual(p, { full_name: 'Gül Şahin', role: 'driver', role_chosen: true, employment_type: 'owner-operator' });
+    assert.equal((await vehicles('gul@e2e.test')).length, 1);
+
+    // Second time, on another phone: straight in.
+    const again = await open('Gül Sürücü 2', APP);
+    await google(again, 'gul@e2e.test', 'Gül Şahin');
+    await toAuth(again);
+    await tap(again, tr.auth.continueWithGoogle);
+    await see(again, tr.home.sosLabel);
+
+    const usta = await open('Okan Usta', APP);
+    await google(usta, 'okan@e2e.test', 'Okan Usta');
+    await toAuth(usta, 'svcBoth');
+    await tap(usta, tr.auth.continueWithGoogle);
+    await see(usta, tr.vehicle.setupBody);
+    await tap(usta, tr.category.tire);
+    await usta.getByPlaceholder(tr.auth.shopAddressPlaceholder).fill('Gebze Sanayi 5');
+    await tap(usta, tr.vehicle.saveBtn);
+    await see(usta, tr.mechanicDashboard.openRequests);
+    const [m] = await backend.sql(`select services, offers_towing, shop_address from mechanic_profiles join profiles p using (id) where p.email = 'okan@e2e.test'`);
+    assert.deepEqual(m, { services: ['tire'], offers_towing: true, shop_address: 'Gebze Sanayi 5' });
+  });
+
+  journey('12. an account confirmed by email gets the details from the sign-up form', {}, async () => {
+    const driver = await open('Nur Sürücü', APP);
+    await toAuth(driver);
+    await tap(driver, tr.auth.signupTab);
+    await inputs(driver).nth(0).fill('Nur Sürücü');
+    await inputs(driver).nth(1).fill('confirm-nur@e2e.test');
+    await inputs(driver).nth(2).fill(PASSWORD);
+    await fillVehicle(driver);
+    await tap(driver, tr.auth.createAccountBtn);
+    await see(driver, tr.auth.checkEmailBody);
+    assert.equal((await vehicles('confirm-nur@e2e.test')).length, 0);
+    await tap(driver, tr.auth.loginTab);
+    await tap(driver, tr.auth.logInBtn);
+    await see(driver, tr.home.sosLabel);
+    assert.deepEqual((await vehicles('confirm-nur@e2e.test')).map((v: any) => v.plate), ['34 ABC 123']);
+  });
+
+  journey('13. closing the app in the middle of a job does not lose it', {}, async () => {
+    const driver = await open('Ahmet Sürücü', APP);
+    await backend.sql(`update jobs set status = 'cancelled' where status::text not in ('completed', 'cancelled')`);
+    await logIn(driver, 'ahmet@e2e.test');
+    const usta = await open('Hasan Usta', APP);
+    await logIn(usta, 'hasan@e2e.test', 'svcRepair');
+    await askForHelp(driver, tr.category.tire, tr.issue.tire.blowout);
+    await driver.reload();
+    await see(driver, tr.matching.title);
+    await sendRange(usta, /Mercedes-Benz/, 1000, 2000);
+    await tap(driver, tr.matching.acceptRange);
+    await priceOnSite(usta, 1800);
+    await see(driver, fill(tr.quote.acceptBtn, { amount: lira(1800) }));
+
+    await driver.reload();
+    await tap(driver, fill(tr.quote.acceptBtn, { amount: lira(1800) }));
+    await usta.reload();
+    await tap(usta, tr.mechanicDashboard.continueJob);
+    await doTheWork(usta, true);
+    await tap(driver, fill(tr.payment.cashBtn, { amount: lira(1800) }));
+
+    await usta.reload();
+    await see(usta, tr.mechanicDashboard.openRequests);
+    await tap(usta, tr.mechanicDashboard.logOut);
+    await see(usta, tr.welcome.ustaTileSub);
+    await usta.reload();
+    await see(usta, tr.welcome.ustaTileSub);
   });
 });
 
 async function logIn(p: Page, email: string, service?: Service) {
-  await tap(p, service ? tr.welcome.ustaTileSub : tr.welcome.driverTileSub);
-  if (service) await tap(p, tr.welcome[service]);
-  await p.getByRole('button').filter({ hasText: tr.welcome.continueAs }).last().click();
+  await toAuth(p, service);
   await inputs(p).nth(0).fill(email);
   await inputs(p).nth(1).fill(PASSWORD);
   await tap(p, tr.auth.logInBtn);
