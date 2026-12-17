@@ -3,7 +3,7 @@
 **Prepared:** 2026-09-03
 **Scope:** honest engineering breakdown of both codebases — what's real, what's scripted, what's missing, and the concrete path to a live product. Companion to `SAD.md` (architecture/decisions) and `docs/callusta-roadmap.md` (client-facing version of this same story).
 
-> **Stale as of 2026-09-05 — read `docs/callusta-technical-blueprint.md` §20 instead for current status/next steps.** Steps 1-2 below (provision Supabase, real auth) are done; `SupabaseJobsRepository`/`SupabaseMechanicRepository` (Step 2's other half) are also done now — job creation, broadcast pool/claim, quotes (firm, no negotiate), cancellation, chat, ratings are real. Verification review (mentioned under Step 1/§5 below) and Stripe Connect (Step 3) are both deliberately deferred to the end of the build now, not next — see the blueprint's §20 sequencing note. This file is kept for history, not as the current build order.
+> **Old. The current status is in [STATUS.md](STATUS.md).** Stale since 2026-09-05; `docs/callusta-technical-blueprint.md` §20 replaced it then. Steps 1-2 below (provision Supabase, real auth) are done; `SupabaseJobsRepository`/`SupabaseMechanicRepository` (Step 2's other half) are also done now — job creation, broadcast pool/claim, quotes (firm, no negotiate), cancellation, chat, ratings are real. Verification review (mentioned under Step 1/§5 below) and Stripe Connect (Step 3) are both deliberately deferred to the end of the build now, not next — see the blueprint's §20 sequencing note. This file is kept for history, not as the current build order.
 
 ---
 

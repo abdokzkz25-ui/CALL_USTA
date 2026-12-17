@@ -4,7 +4,10 @@ On-demand roadside repair and towing for truck drivers, ustas (mechanics),
 towing companies and fleets in Türkiye. Pilot corridor: Tuzla – Gebze –
 Dilovası – İzmit.
 
-**Live URL:** not deployed yet.
+**Live website:** https://call-usta-backoffice.callusta.workers.dev (built from
+Aymen's branch; this repository's latest changes are not on it yet).
+
+**Status, what is left and how to do it:** [docs/STATUS.md](docs/STATUS.md)
 
 ## How it works
 
