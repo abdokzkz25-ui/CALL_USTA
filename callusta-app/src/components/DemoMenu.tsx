@@ -4,12 +4,14 @@ import { NavigationProp } from '@react-navigation/native';
 import { RootStackParamList, demoMenuScreens } from '../navigation/types';
 import { colors, radii } from '../theme';
 import { runScenario, scenarios } from '../data/demoScenarios';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 // On-device jump menu for the presenter — lets the pitch skip straight
 // to a screen (especially the edge cases, which don't occur naturally
 // against fixture data) without replaying the whole flow live.
 export function DemoMenu({ navigation }: { navigation: NavigationProp<RootStackParamList> }) {
   const [open, setOpen] = useState(false);
+  if (isSupabaseConfigured) return null; // sample data only; never for real accounts
 
   return (
     <>

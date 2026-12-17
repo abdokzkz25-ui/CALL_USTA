@@ -65,8 +65,7 @@ The whole-system test builds the real app and website and runs them against one
 database with the real migrations. A driver, an usta, a towing company and a
 fleet manager each use their own browser. The map, the AI provider and the login
 server are stand-ins, so it needs no keys and no internet after the install.
-It does not cover a real phone, push notifications, photo upload or Google's own
-account picker.
+It does not cover a real phone, push notifications or Google's own account picker.
 
 CI runs all four on every pull request, plus lint, type checks, the production
 build, `npm audit` and a secret scan.

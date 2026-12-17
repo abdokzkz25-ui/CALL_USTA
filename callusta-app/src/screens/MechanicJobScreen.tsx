@@ -1,7 +1,7 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
 import { marketPrice } from '../lib/priceStats';
-import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { RootStackParamList } from '../navigation/types';
 import { Screen, Card, PrimaryButton, OutlineButton } from '../components/ui';
 import { Bolt, Pin, Check } from '../components/Icon';
@@ -75,6 +75,7 @@ export default function MechanicJobScreen({ navigation }: Props) {
   const [claiming, setClaiming] = useState(false);
   const [sending, setSending] = useState(false);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [hasVideo, setHasVideo] = useState(false);
   const [rangeMin, setRangeMin] = useState('');
   const [rangeMax, setRangeMax] = useState('');
@@ -118,14 +119,25 @@ export default function MechanicJobScreen({ navigation }: Props) {
                   ? 'tow_awaiting_approval'
                   : 'request'
       );
-      if (j) {
-        const { photoUrl: p, videoUrl: v } = await getJobMediaUrls(j);
-        setPhotoUrl(p);
-        setHasVideo(!!v);
-      }
     });
     mechanicRepository.getOwnShop().then((shop) => shop && setOwnShop(shop));
   }, []);
+
+  // Read again once the job is taken: the photo may still have been uploading.
+  const claimed = !['loading', 'request', 'range_input', 'tow_quote_form', 'handoff_sent'].includes(stage);
+  const jobId = job?.id;
+  useEffect(() => {
+    if (!jobId) return;
+    let stopped = false;
+    (async () => {
+      const j = await mechanicRepository.getPreviewJob(jobId);
+      const media = j && (await getJobMediaUrls(j));
+      if (stopped || !media) return;
+      setPhotoUrl(media.photoUrl);
+      setHasVideo(!!media.videoUrl);
+    })().catch(() => undefined);
+    return () => { stopped = true; };
+  }, [jobId, claimed]);
 
   const issue = job
     ? describeIssue(t, job.category, job.subcategory, job.description_tr || job.description || '')
@@ -333,10 +345,14 @@ export default function MechanicJobScreen({ navigation }: Props) {
               <Text style={styles.muted}>⚠ {t('towingJob.blockingTraffic')}</Text>
             </View>
           )}
-          <JobFacts job={job} claimed={!['loading', 'request', 'range_input', 'tow_quote_form', 'handoff_sent'].includes(stage)} />
+          <JobFacts job={job} claimed={claimed} />
           {(photoUrl || hasVideo) && (
             <View style={[styles.row, isRTL && styles.rowReverse, { marginTop: 10 }]}>
-              {photoUrl && <Image source={{ uri: photoUrl }} style={styles.thumb} />}
+              {photoUrl && (
+                <Pressable accessibilityRole="imagebutton" accessibilityLabel={t('home.photoAttached')} onPress={() => setPhotoOpen(true)}>
+                  <Image source={{ uri: photoUrl }} style={styles.photo} />
+                </Pressable>
+              )}
               {hasVideo && (
                 <View style={[styles.thumb, styles.thumbPlaceholder]}>
                   <Check size={20} color={colors.accentDark} strokeWidth={3} />
@@ -590,6 +606,11 @@ export default function MechanicJobScreen({ navigation }: Props) {
           </View>
         )}
       </ScrollView>
+      <Modal visible={photoOpen} transparent animationType="fade" onRequestClose={() => setPhotoOpen(false)}>
+        <Pressable style={styles.photoFull} accessibilityLabel={t('common.cancel')} onPress={() => setPhotoOpen(false)}>
+          {photoUrl && <Image source={{ uri: photoUrl }} style={{ width: '100%', height: '80%' }} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
@@ -608,6 +629,8 @@ const styles = StyleSheet.create({
   handoffNotesLabel: { fontSize: 11, fontWeight: '700', color: colors.ink },
   quoteNote: { fontStyle: 'italic', color: colors.muted, marginTop: 10 },
   thumb: { width: 60, height: 60, borderRadius: 10, borderWidth: 2, borderColor: colors.line, borderStyle: 'dashed', backgroundColor: '#fff' },
+  photo: { width: 120, height: 90, borderRadius: 10, backgroundColor: colors.panel },
+  photoFull: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' },
   thumbPlaceholder: { alignItems: 'center', justifyContent: 'center', gap: 2 },
   mutedTiny: { color: colors.muted, fontSize: 9, textAlign: 'center' },
   actionsRow: { flexDirection: 'row', gap: 10 },

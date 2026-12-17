@@ -465,7 +465,7 @@ describe('whole system', { concurrency: 1 }, () => {
     await backend.sql(`update jobs set status = 'cancelled' where id = $1`, [j.id]);
   });
 
-  journey('10. a driver must add a vehicle; the usta sees it, the plate only after taking the job', {}, async () => {
+  journey('10. a driver must add a vehicle and sends a photo; the usta sees both, the plate only after taking the job', {}, async () => {
     const driver = await open('Selim Sürücü', APP);
     await toAuth(driver);
     await tap(driver, tr.auth.signupTab);
@@ -494,19 +494,28 @@ describe('whole system', { concurrency: 1 }, () => {
     await driver.reload();
     await see(driver, tr.home.sosLabel);
 
+    // A photo goes with the request, and reaches the usta before they give a price.
+    await tap(driver, tr.home.addDetailsLink);
+    const chooser = driver.waitForEvent('filechooser');
+    await tap(driver, tr.home.addPhoto);
+    await (await chooser).setFiles(join(ROOT, 'callusta-app/assets/icon.png'));
+    await see(driver, tr.home.photoAttached);
     await askForHelp(driver, tr.category.tire, tr.issue.tire.blowout);
+    const j = await job('selim@e2e.test');
+    assert.deepEqual(j.photos, [`${j.id}/photo.jpg`]);
     const usta = await open('Hasan Usta', APP);
     await logIn(usta, 'hasan@e2e.test', 'svcRepair');
     await tap(usta, /Mercedes-Benz/); // only open requests show a vehicle
     await see(usta, /Mercedes-Benz Arocs · 2019/);
     assert.equal(await usta.getByText('34 XYZ 77').count(), 0, 'no plate before the job is taken');
+    await usta.waitForFunction(() => [...document.images].some((i) => i.src.includes('/storage/v1/object/sign/job-media/') && i.naturalWidth > 0));
     await tap(usta, tr.mechanicJob.accept);
     await inputs(usta).nth(0).fill('1000');
     await inputs(usta).nth(1).fill('2000');
     await inputs(usta).nth(2).fill('Bakmam lazım');
     await tap(usta, tr.mechanicJob.sendRange);
     await see(usta, fill(tr.vehicle.plate, { plate: '34 XYZ 77' }));
-    await backend.sql(`update jobs set status = 'cancelled' where id = $1`, [(await job('selim@e2e.test')).id]);
+    await backend.sql(`update jobs set status = 'cancelled' where id = $1`, [j.id]);
   });
 
   journey('11. sign up with Google: driver and usta, each asked once for what is missing', {}, async () => {

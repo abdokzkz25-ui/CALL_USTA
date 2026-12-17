@@ -224,14 +224,15 @@ export function createSupabaseRepositories(sb: SupabaseClient, uidOf: () => stri
     listHistory: () => finished('driver_id', 100),
   };
 
-  /** Best-effort: job-media bucket, `<jobId>/<name>` (0006). A failed upload never blocks the request. */
+  /** Best-effort: job-media bucket, `<jobId>/<name>` (0006). A failed upload never blocks the request.
+   * No upsert: the job is new, and overwriting would need an update policy. */
   async function uploadMedia(jobId: string) {
     const up = async (uri: string | null | undefined, name: string, mime: string) => {
       if (!uri) return null;
       try {
         const body = await (await fetch(uri)).arrayBuffer();
         const path = `${jobId}/${name}`;
-        const { error } = await sb.storage.from('job-media').upload(path, body, { contentType: mime, upsert: true });
+        const { error } = await sb.storage.from('job-media').upload(path, body, { contentType: mime });
         return error ? null : path;
       } catch {
         return null;
