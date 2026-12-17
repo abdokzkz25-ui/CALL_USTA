@@ -7,12 +7,15 @@ import { Screen, Card, PrimaryButton, OutlineButton } from '../components/ui';
 import { Bolt, Pin, Check } from '../components/Icon';
 import { Rise } from '../components/Motion';
 import { colors, fonts, radii } from '../theme';
-import { towPartner, towFeeDefault, repairDurationMin, quoteTotal } from '../data/fixtures';
+import { towPartner, towFeeDefault, LineItem } from '../data/fixtures';
 import { describeIssue } from '../data/issues';
 import { mechanicRepository, getPreviewJobId, getJobMediaUrls, JobRow } from '../data/jobsRepository';
 import { haversineKm, estimateEtaMin } from '../lib/geo';
 import { useI18n } from '../i18n';
 import { formatTRY } from '../lib/money';
+import { notify } from '../components/Toast';
+import { isTruckAtShop } from '../lib/jobFlow';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MechanicJob'>;
 
@@ -64,10 +67,8 @@ export default function MechanicJobScreen({ navigation }: Props) {
   const [job, setJob] = useState<JobRow | null>(null);
   const [stage, setStage] = useState<Stage>('loading');
   // No itemized parts/labor breakdown in this screen yet (ADR-10's fuller
-  // itemization is a follow-up) — one lump price, same shape the previous
-  // fixture-backed version of this screen actually collected.
-  const [price, setPrice] = useState(String(quoteTotal));
-  const [duration, setDuration] = useState(String(repairDurationMin));
+  // itemization is a follow-up) — one lump price typed by the usta.
+  const [price, setPrice] = useState('');
   const [repairLocation, setRepairLocation] = useState<RepairLocationChoice | null>(null);
   const [towConfirmed, setTowConfirmed] = useState(false);
   const [claiming, setClaiming] = useState(false);
@@ -96,8 +97,15 @@ export default function MechanicJobScreen({ navigation }: Props) {
     }
     mechanicRepository.getPreviewJob(previewId).then(async (j) => {
       setJob(j);
+      if (j?.price_range_min != null) setRangeMin(String(j.price_range_min));
+      if (j?.price_range_max != null) setRangeMax(String(j.price_range_max));
+      if (j && isTruckAtShop(j)) {
+        setRepairLocation('shop');
+        setStage('quote');
+        return;
+      }
       setStage(
-        j?.status === 'range_proposed'
+        j?.status === 'range_proposed' || j?.status === 'range_pending_fleet_approval'
           ? 'awaiting_range'
           : j?.status === 'range_accepted'
             ? 'awaiting_range'
@@ -127,7 +135,8 @@ export default function MechanicJobScreen({ navigation }: Props) {
   // range instead. Computed from the job as claimed/previewed, not
   // re-derived per render, since it shouldn't change mid-flow.
   const isRemoteEstimate = job?.request_type === 'tow_and_repair' && job?.released_to_towing_companies === true;
-  const market = marketPrice(job?.category ?? null, job?.subcategory);
+  // Computed from demo jobs, so never shown to a real usta as market data.
+  const market = isSupabaseConfigured ? null : marketPrice(job?.category ?? null, job?.subcategory);
   const isFallbackTow = job?.request_type === 'tow_only' && job?.released_to_towing_mechanics === true;
 
   // Claiming is binding for the driver — ask once before it lands.
@@ -181,7 +190,8 @@ export default function MechanicJobScreen({ navigation }: Props) {
         // between this poll tick and the last one.
         setStage('awaiting_tow_delivery');
       } else if (stageRef.current === 'awaiting_tow_delivery' && j?.status === 'on_site_assessment') {
-        setStage('assessment');
+        setRepairLocation('shop');
+        setStage('quote');
       } else if (j?.status === 'cancelled') {
         Alert.alert(t('mechanicJob.rangeDeclinedTitle'), t('mechanicJob.rangeDeclinedBody'));
         navigation.navigate('MechanicDashboard');
@@ -246,7 +256,6 @@ export default function MechanicJobScreen({ navigation }: Props) {
       // item); one with no shop of their own releases to the network
       // instead, carrying their real findings forward.
       if (ownShop?.address) {
-        setPrice(String(quoteTotal + towFeeDefault));
         await mechanicRepository.setRepairLocation('shop');
         setStage('tow');
       } else {
@@ -279,13 +288,19 @@ export default function MechanicJobScreen({ navigation }: Props) {
     setStage('quote');
   };
 
+  // The firm price: what the usta types, plus the tow fee as its own line.
+  const repairPrice = Number(price) || 0;
+  const towFee = repairLocation === 'shop' && towConfirmed ? towFeeDefault : 0;
   const sendQuote = async () => {
-    const amount = Number(price);
-    if (!amount || sending) return;
+    if (!repairPrice || sending) return;
     setSending(true);
     try {
-      await mechanicRepository.submitQuote([{ key: 'labor', amount }], amount);
+      const items: LineItem[] = [{ key: 'labor', amount: repairPrice }];
+      if (towFee) items.push({ key: 'tow', amount: towFee });
+      await mechanicRepository.submitQuote(items, repairPrice + towFee);
       navigation.navigate('MechanicTracking');
+    } catch {
+      notify(t('auth.genericError'));
     } finally {
       setSending(false);
     }
@@ -561,13 +576,22 @@ export default function MechanicJobScreen({ navigation }: Props) {
             )}
             <View style={[styles.fieldsRow, isRTL && styles.rowReverse]}>
               <View style={styles.field}>
-                <Text style={styles.fieldValue}>{formatTRY(Number(price))}</Text>
-              </View>
-              <View style={[styles.field, { width: 110, justifyContent: 'center' }]}>
-                <Text style={styles.fieldValue}>{t('mechanicJob.durationMin', { min: duration })}</Text>
+                <Text style={styles.fieldPrefix}>₺</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  value={price}
+                  onChangeText={(v) => setPrice(v.replace(/[^0-9]/g, ''))}
+                  keyboardType="number-pad"
+                  placeholder="6750"
+                  placeholderTextColor={colors.line}
+                />
               </View>
             </View>
-            <PrimaryButton label={sending ? '…' : t('mechanicJob.sendQuote')} onPress={sendQuote} disabled={sending} />
+            {job?.price_range_min != null && job.price_range_max != null && (
+              <Text style={styles.muted}>{t('matching.estimatedRange', { min: formatTRY(job.price_range_min), max: formatTRY(job.price_range_max) })}</Text>
+            )}
+            {towFee > 0 && repairPrice > 0 && <Text style={styles.mutedSmallBold}>{t('payment.total')}: {formatTRY(repairPrice + towFee)}</Text>}
+            <PrimaryButton label={sending ? '…' : t('mechanicJob.sendQuote')} onPress={sendQuote} disabled={sending || !repairPrice} />
           </View>
         )}
       </ScrollView>

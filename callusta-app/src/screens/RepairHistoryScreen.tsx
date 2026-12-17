@@ -11,8 +11,7 @@ import { formatTRY } from '../lib/money';
 type Props = NativeStackScreenProps<RootStackParamList, 'RepairHistory'>;
 
 const methodI18nKey: Record<string, string> = {
-  card: 'repairHistory.methodCard',
-  comcheck: 'repairHistory.methodComcheck',
+  cash: 'repairHistory.methodCash',
   fleet: 'repairHistory.methodFleet',
 };
 

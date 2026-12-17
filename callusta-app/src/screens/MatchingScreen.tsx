@@ -14,6 +14,7 @@ import { driverCoord, driverSearchRadiusKm, driverAccount } from '../data/fixtur
 import { haversineKm, estimateEtaMin } from '../lib/geo';
 import { useI18n } from '../i18n';
 import { formatTRY } from '../lib/money';
+import { isMatchingDone } from '../lib/jobFlow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Matching'>;
 
@@ -79,13 +80,11 @@ export default function MatchingScreen({ navigation }: Props) {
           notify(t('toast.mechanicsFound'));
         }
       }
-      // §7.2/§7.3 — a tow job has no range stage at all (claim + firm
-      // price happen in one atomic step, §7's whole reasoning being that
-      // a tow fee isn't diagnostic) — it goes straight from 'requested' to
-      // 'quoted'/'tow_pending_fleet_approval', which this screen has
-      // nothing to show for. Hand off to Quote the same way acceptRange()
-      // does for a repair job, just without a driver action triggering it.
-      if (j.request_type !== 'repair' && (j.status === 'quoted' || j.status === 'tow_pending_fleet_approval') && !navigatedRef.current) {
+      // Some jobs get past the range without a tap here: a tow has no range
+      // stage (§7.2/§7.3), a fleet manager approves it on the web, and a
+      // follow-up repair starts at the shop. Hand off to Quote like
+      // acceptRange() does, or the driver keeps seeing "searching".
+      if (isMatchingDone(j.status) && !navigatedRef.current) {
         navigatedRef.current = true;
         navigation.navigate('Quote');
       }

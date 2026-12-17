@@ -6,11 +6,12 @@ import { Screen, TopBar, PrimaryButton, Muted } from '../components/ui';
 import { colors, radii } from '../theme';
 import { updatePassword } from '../lib/demoAuth';
 import { useI18n } from '../i18n';
+import { supabase } from '../lib/supabase';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ResetPassword'>;
 
-// Reached from Settings' "Change password" row by a signed-in user. Demo
-// mode has no emailed reset link, so that's the only way in.
+// Reached from Settings' "Change password" row by a signed-in user, or from
+// the emailed reset link (App.tsx signs the user in from the link first).
 export default function ResetPasswordScreen({ navigation }: Props) {
   const { t, isRTL } = useI18n();
   const [password, setPassword] = useState('');
@@ -30,7 +31,16 @@ export default function ResetPasswordScreen({ navigation }: Props) {
       return;
     }
     setStatus('saving');
-    updatePassword(password);
+    if (supabase) {
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError) {
+        setError(t('auth.genericError'));
+        setStatus('error');
+        return;
+      }
+    } else {
+      updatePassword(password);
+    }
     setStatus('done');
   };
 

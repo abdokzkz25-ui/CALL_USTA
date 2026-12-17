@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getProfile } from './demoAuth';
+import { supabase } from './supabase';
 import { notify } from '../components/Toast';
 
 // A driver tapping a fleet join-link lands on signup with the token; it's
@@ -22,17 +23,26 @@ async function clearPendingInviteToken() {
 }
 
 /**
- * Call once signed in — redeems whatever invite token is pending, if any,
- * and always clears it after one attempt (no silent retries).
+ * Call once signed in AND the role is chosen: set_initial_role (0030) refuses
+ * an account that already has a fleet. Redeems the pending invite, if any. The
+ * token is kept only when the request never reached the server.
  */
-export async function redeemPendingInviteIfAny(): Promise<void> {
+export async function redeemPendingInviteIfAny(t: (key: string) => string): Promise<void> {
   const token = await getPendingInviteToken();
   if (!token) return;
-  await clearPendingInviteToken();
 
+  if (supabase) {
+    const { error } = await supabase.rpc('redeem_fleet_invite', { p_token: token });
+    // Postgres and PostgREST errors carry a code; a network failure does not.
+    if (!error || error.code) await clearPendingInviteToken();
+    notify(t(error ? 'toast.fleetLinkFailed' : 'toast.fleetLinked'));
+    return;
+  }
+
+  await clearPendingInviteToken();
   const profile = getProfile();
   if (!profile || profile.role !== 'driver') return;
   profile.fleet_id = DEMO_FLEET_ID;
   profile.employment_type = 'company-driver';
-  notify("You're now linked to your fleet.");
+  notify(t('toast.fleetLinked'));
 }
