@@ -62,7 +62,7 @@ export async function getEscalatedJobIds(): Promise<string[]> {
 // ---- Vehicles. Everything is re-validated here with the CSV parser's rules; client input is never trusted.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const FIELDS = ["plate", "truck_type", "make", "model", "year", "depot_name", "depot_address", "depot_latitude", "depot_longitude"] as const;
+const FIELDS = ["plate", "truck_type", "make", "model", "year", "depot_name", "depot_address", "depot_latitude", "depot_longitude", "destination"] as const;
 const bad: VehicleResult = { code: "failed" };
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
@@ -105,7 +105,7 @@ export async function updateFleetVehicle(id: string, op: unknown): Promise<Vehic
     // Validate the text fields with a placeholder depot.
     const r = validRows([{ ...(o.fields as object), depot_name: "x", depot_address: "x", depot_latitude: 0, depot_longitude: 0 }])?.[0];
     if (!r) return bad;
-    patch = { depot_id: o.depotId, plate: r.plate, truck_type: r.truck_type, make: r.make, model: r.model, year: r.year };
+    patch = { depot_id: o.depotId, plate: r.plate, truck_type: r.truck_type, make: r.make, model: r.model, year: r.year, destination: r.destination };
   }
   if (!patch) return bad;
   const res = await updateVehicle(profile.fleet_id, id, patch);

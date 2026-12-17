@@ -146,15 +146,17 @@ export default async function FleetDashboardPage({ searchParams }: PageProps<"/f
   // openJobs is newest-first; keep the first (newest) job per plate.
   const activeJobByPlate = new Map<string, JobRow>();
   for (const j of openJobs) if (j.truck_plate && !activeJobByPlate.has(j.truck_plate)) activeJobByPlate.set(j.truck_plate, j);
+  const destinationOf = new Map(vehicles.map((v) => [v.id, v.destination]));
   const trucks: TruckView[] = truckRows
     .map((tr) => {
-      const minutes = Math.max(0, Math.round(demoAge(tr.last_seen_at, requestTime.getTime()) / 60000));
+      const minutes = Math.max(0, Math.round((isSupabaseConfigured() ? requestTime.getTime() - new Date(tr.last_seen_at).getTime() : demoAge(tr.last_seen_at, requestTime.getTime())) / 60000));
       const job = activeJobByPlate.get(tr.plate);
       const stale = minutes > STALE_MIN;
       const state: TruckView["state"] = stale ? "stale" : job ? "breakdown" : tr.motion;
       return {
         id: tr.id, plate: tr.plate, driver: nameOf(tr.driver_id), lat: tr.lat, lng: tr.lng, place: tr.place,
         model: tr.model ?? null, route: tr.route ?? null, progress: tr.progress ?? null, dir: tr.dir ?? 1,
+        destination: destinationOf.get(tr.id) ?? null,
         state, label: t.truckState[state], color: TRUCK_COLOR[state], ago: t.ago(minutes), stale,
         job: job ? `${jobTitle(t, job)} · ${t.status[job.status] ?? job.status}${job.provider_name ? ` · ${job.provider_name}` : ""}` : null,
       };

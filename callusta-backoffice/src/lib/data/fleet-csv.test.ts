@@ -97,4 +97,14 @@ const ROW = "34 ABC 123,Tır,Mercedes,Actros,2020,Merkez Depo,Kadıköy İstanbu
   assert.deepEqual(parseFleetTruckCsv(csv, 1), { rows: [], error: "invalidYear", line: 3 });
 }
 
+// destination is optional: old files import as null, unknown or repeated columns are rejected
+{
+  assert.equal(parseFleetTruckCsv(`${HEADER}\n${ROW}`).rows[0].destination, null);
+  assert.equal(parseFleetTruckCsv(`${HEADER},destination\n${ROW},Bursa`).rows[0].destination, "Bursa");
+  assert.equal(parseFleetTruckCsv(`${HEADER},destination\n${ROW},`).rows[0].destination, null);
+  assert.equal(parseFleetTruckCsv(`${HEADER},colour\n${ROW},red`).error, "headers");
+  assert.equal(parseFleetTruckCsv(`${HEADER},destination,destination\n${ROW},a,b`).error, "headers");
+  assert.equal(parseFleetTruckCsv(`${HEADER},destination\n${ROW},${"x".repeat(241)}`).error, "invalidText");
+}
+
 console.log("fleet-csv: all passed");

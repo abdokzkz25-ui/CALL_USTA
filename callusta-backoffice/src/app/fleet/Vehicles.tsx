@@ -67,7 +67,7 @@ export default function Vehicles({ t, vehicles, depots, drivers, canWrite }: { t
     const g = (n: string) => String(f.get(n) ?? "").trim();
     const depot = depots.find((d) => d.id === g("depot"));
     const row = {
-      plate: g("plate"), truck_type: g("truck_type"), make: g("make"), model: g("model"), year: g("year"),
+      plate: g("plate"), truck_type: g("truck_type"), make: g("make"), model: g("model"), year: g("year"), destination: g("destination"),
       depot_name: depot?.name ?? g("depot_name"), depot_address: depot?.address ?? g("depot_address"),
       depot_latitude: depot?.latitude ?? g("depot_latitude"), depot_longitude: depot?.longitude ?? g("depot_longitude"),
     };
@@ -79,7 +79,7 @@ export default function Vehicles({ t, vehicles, depots, drivers, canWrite }: { t
     if (!editing) return;
     const f = new FormData(e.currentTarget);
     const g = (n: string) => String(f.get(n) ?? "").trim();
-    update(editing.id, { kind: "edit", depotId: g("depot"), fields: { plate: g("plate"), truck_type: g("truck_type"), make: g("make"), model: g("model"), year: g("year") } }, () => setEditing(null));
+    update(editing.id, { kind: "edit", depotId: g("depot"), fields: { plate: g("plate"), truck_type: g("truck_type"), make: g("make"), model: g("model"), year: g("year"), destination: g("destination") } }, () => setEditing(null));
   }
 
   return (
@@ -117,7 +117,7 @@ export default function Vehicles({ t, vehicles, depots, drivers, canWrite }: { t
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead className="border-b border-panel-line bg-panel/60 text-xs uppercase tracking-wide text-muted">
-              <tr>{t.cols.map((c, i) => <th key={c} scope="col" className={`px-4 py-2.5 font-semibold ${i === 5 && !canWrite ? "sr-only" : ""}`}>{c}</th>)}</tr>
+              <tr>{t.cols.map((c, i) => <th key={c} scope="col" className={`px-4 py-2.5 font-semibold ${i === 6 && !canWrite ? "sr-only" : ""}`}>{c}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-panel-line">
               {shown.map((v) => (
@@ -128,6 +128,7 @@ export default function Vehicles({ t, vehicles, depots, drivers, canWrite }: { t
                   <td className="px-4 py-3">
                     {v.depot_name ? <><span className="text-xs text-muted">{t.depotLabel}: </span>{v.depot_name}<div className="text-xs text-muted">{v.depot_address}</div></> : "—"}
                   </td>
+                  <td className="px-4 py-3">{v.destination ?? "—"}</td>
                   <td className="px-4 py-3">
                     {canWrite && !v.archived_at ? (
                       <select aria-label={t.assignLabel + v.plate} value={v.assigned_driver_id ?? ""} disabled={pending} className="field mt-0 py-1"
@@ -185,7 +186,7 @@ export default function Vehicles({ t, vehicles, depots, drivers, canWrite }: { t
                             <td className="px-2 py-1.5 font-mono font-semibold">{r.plate}</td>
                             <td className="px-2 py-1.5">{r.truck_type}</td>
                             <td className="px-2 py-1.5">{[r.make, r.model, r.year].filter(Boolean).join(" · ")}</td>
-                            <td className="px-2 py-1.5">{r.depot_name}</td>
+                            <td className="px-2 py-1.5">{r.depot_name}{r.destination && ` → ${r.destination}`}</td>
                             <td className="px-2 py-1.5 font-semibold text-red-700">{existing.has(key(r.plate)) ? t.inFleet : ""}</td>
                           </tr>
                         ))}
@@ -213,6 +214,7 @@ export default function Vehicles({ t, vehicles, depots, drivers, canWrite }: { t
             <Field name="model" label={t.model} def={editing.model} maxLength={60} />
             <Field name="year" label={t.year} def={editing.year} type="number" />
             <DepotSelect t={t} depots={depots} def={editing.depot_id} />
+            <Field name="destination" label={t.destination} def={editing.destination} maxLength={240} />
             {msg?.ok === false && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 sm:col-span-2">{msg.text}</p>}
             <div className="flex gap-2 sm:col-span-2">
               <button type="submit" disabled={pending} className="btn-primary">{pending ? t.saving : t.save}</button>
@@ -257,6 +259,7 @@ function AddForm({ t, depots, pending, onSubmit }: { t: T; depots: FleetDepot[];
       <Field name="model" label={t.model} maxLength={60} />
       <Field name="year" label={t.year} type="number" />
       <DepotSelect t={t} depots={depots} withNew onChange={setDepot} />
+      <Field name="destination" label={t.destination} maxLength={240} />
       {depot === NEW && (
         <>
           <Field name="depot_name" label={t.depotName} req maxLength={120} />

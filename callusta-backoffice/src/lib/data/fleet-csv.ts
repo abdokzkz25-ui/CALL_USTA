@@ -8,6 +8,7 @@ export type FleetTruckCsvRow = {
   depot_address: string;
   depot_latitude: number;
   depot_longitude: number;
+  destination: string | null;
 };
 
 export type FleetCsvError =
@@ -34,6 +35,8 @@ const HEADERS = [
   "depot_latitude",
   "depot_longitude",
 ] as const;
+// Optional, so files made from the older template still import.
+const OPTIONAL_HEADER = "destination";
 
 export const MAX_FLEET_CSV_BYTES = 512 * 1024;
 export const MAX_FLEET_CSV_ROWS = 500;
@@ -117,7 +120,9 @@ export function parseFleetTruckCsv(
   if (!records || records.length === 0) return { rows: [], error: "malformed" };
 
   const headers = records[0].map((value) => value.trim().toLowerCase());
-  if (headers.length !== HEADERS.length || HEADERS.some((header) => !headers.includes(header))) {
+  if (new Set(headers).size !== headers.length ||
+    HEADERS.some((header) => !headers.includes(header)) ||
+    headers.length !== HEADERS.length + (headers.includes(OPTIONAL_HEADER) ? 1 : 0)) {
     return { rows: [], error: "headers" };
   }
 
@@ -139,7 +144,7 @@ export function parseFleetTruckCsv(
 
   for (const { record, line } of dataRows) {
     if (record.length !== headers.length) return { rows: [], error: "rowShape", line };
-    const get = (header: (typeof HEADERS)[number]) => (record[index.get(header)!] ?? "").trim();
+    const get = (header: (typeof HEADERS)[number] | typeof OPTIONAL_HEADER) => (record[index.get(header) ?? -1] ?? "").trim();
     // ';' files use a decimal comma (40,8123); ',' files never do.
     const getCoordinate = (header: (typeof HEADERS)[number]) =>
       delimiter === ";" ? get(header).replace(",", ".") : get(header);
@@ -150,6 +155,7 @@ export function parseFleetTruckCsv(
     const yearText = get("year");
     const depotName = get("depot_name");
     const depotAddress = get("depot_address");
+    const destination = get(OPTIONAL_HEADER);
     const latitudeText = getCoordinate("depot_latitude");
     const longitudeText = getCoordinate("depot_longitude");
     const latitude = Number(latitudeText);
@@ -159,7 +165,7 @@ export function parseFleetTruckCsv(
     const normalizedPlate = plate.replace(/\s+/g, "");
     if (seenPlates.has(normalizedPlate)) return { rows: [], error: "duplicatePlate", line };
     seenPlates.add(normalizedPlate);
-    if (!truckType || truckType.length > 60 || make.length > 60 || model.length > 60 || depotName.length > 120 || depotAddress.length > 240) {
+    if (!truckType || truckType.length > 60 || make.length > 60 || model.length > 60 || depotName.length > 120 || depotAddress.length > 240 || destination.length > 240) {
       return { rows: [], error: "invalidText", line };
     }
 
@@ -191,6 +197,7 @@ export function parseFleetTruckCsv(
       depot_address: depotAddress,
       depot_latitude: latitude,
       depot_longitude: longitude,
+      destination: destination || null,
     });
   }
 

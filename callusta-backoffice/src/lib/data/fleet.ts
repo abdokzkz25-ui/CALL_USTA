@@ -12,14 +12,14 @@ export type FleetInfo = { name: string; tax_number: string | null; net_terms_day
 export type FleetVehicle = {
   id: string; plate: string; truck_type: string; make: string | null; model: string | null; year: number | null;
   depot_id: string | null; depot_name: string | null; depot_address: string | null;
-  assigned_driver_id: string | null; archived_at: string | null;
+  destination: string | null; assigned_driver_id: string | null; archived_at: string | null;
 };
 export type FleetDepot = { id: string; name: string; address: string; latitude: number; longitude: number };
 // Result of a vehicle write; the UI maps each code to a message.
 export type VehicleResult = { code: "ok" | "duplicatePlate" | "driverTaken" | "notAllowed" | "failed"; count?: number };
 export type VehiclePatch = Partial<{
   depot_id: string; plate: string; truck_type: string; make: string | null; model: string | null; year: number | null;
-  assigned_driver_id: string | null; archived_at: string | null;
+  destination: string | null; assigned_driver_id: string | null; archived_at: string | null;
 }>;
 export type FleetData = {
   fleet: FleetInfo | null;
@@ -71,7 +71,7 @@ export async function getFleetData(fleetId: string): Promise<FleetData> {
       // Demo: the demo trucks stand in as read-only vehicles.
       vehicles: db.trucks.filter((t) => t.fleet_id === fleetId).map((t) => ({
         id: t.id, plate: t.plate, truck_type: "—", make: null, model: t.model ?? null, year: null,
-        depot_id: null, depot_name: null, depot_address: null, assigned_driver_id: t.driver_id, archived_at: null,
+        depot_id: null, depot_name: null, depot_address: null, destination: null, assigned_driver_id: t.driver_id, archived_at: null,
       })),
       depots: [],
       vehiclesError: false,
@@ -84,18 +84,32 @@ export async function getFleetData(fleetId: string): Promise<FleetData> {
     supabase.from("fleet_drivers").select("driver_id, profiles(full_name, email)").eq("fleet_id", fleetId),
     supabase.from("fleet_invites").select("id, fleet_id, token, created_at, expires_at, used_by, used_at").eq("fleet_id", fleetId).order("created_at", { ascending: false }),
     supabase.from("fleet_invoices").select("id, fleet_id, amount, status, issued_at, due_at").eq("fleet_id", fleetId).order("issued_at", { ascending: false }),
-    supabase.from("fleet_vehicles").select("id, plate, truck_type, make, model, year, depot_id, assigned_driver_id, archived_at").eq("fleet_id", fleetId).order("plate"),
+    supabase.from("fleet_vehicles").select("*").eq("fleet_id", fleetId).order("plate"),
     supabase.from("fleet_depots").select("id, name, address, latitude, longitude").eq("fleet_id", fleetId).order("name"),
   ]);
   for (const r of [vehiclesRes, depotsRes]) if (r.error) console.error("fleet vehicles load:", r.error.code);
   const depots = (depotsRes.data ?? []) as FleetDepot[];
   const depotOf = new Map(depots.map((d) => [d.id, d]));
-  const vehicles = ((vehiclesRes.data ?? []) as Omit<FleetVehicle, "depot_name" | "depot_address">[]).map((v) => ({
-    ...v, depot_name: depotOf.get(v.depot_id ?? "")?.name ?? null, depot_address: depotOf.get(v.depot_id ?? "")?.address ?? null,
+  // select("*") so the page keeps working if it is deployed before migration 20261217234500.
+  const vehicleRows = vehiclesRes.data ?? [];
+  const vehicles: FleetVehicle[] = vehicleRows.map((v) => ({
+    id: v.id, plate: v.plate, truck_type: v.truck_type, make: v.make, model: v.model, year: v.year, depot_id: v.depot_id,
+    destination: v.destination ?? null, assigned_driver_id: v.assigned_driver_id, archived_at: v.archived_at,
+    depot_name: depotOf.get(v.depot_id ?? "")?.name ?? null, depot_address: depotOf.get(v.depot_id ?? "")?.address ?? null,
   }));
-  // Columns with no real source yet (see report): free-text location, provider name.
-  const jobs = (jobsRes.data ?? []).map(({ vehicles, ...j }) => ({
-    ...j, truck_plate: (vehicles as unknown as { plate: string | null } | null)?.plate ?? null, location: null, provider_name: null,
+  const trucks: TruckRow[] = vehicleRows
+    .filter((v) => !v.archived_at && v.last_seen_at)
+    .map((v) => ({
+      id: v.id, fleet_id: fleetId, plate: v.plate, driver_id: v.assigned_driver_id, lat: Number(v.last_lat), lng: Number(v.last_lng),
+      last_seen_at: v.last_seen_at, motion: v.last_motion, place: v.last_place ?? "—", model: [v.make, v.model].filter(Boolean).join(" ") || undefined,
+    }));
+  // Plate: the vehicle saved on the job (20261217210000); older jobs without one fall back to the driver's current fleet truck.
+  const plateOf = new Map(vehicles.filter((v) => v.assigned_driver_id).map((v) => [v.assigned_driver_id, v.plate]));
+  // Columns with no real source yet: free-text location, provider name.
+  const jobs = (jobsRes.data ?? []).map(({ vehicles: jobVehicle, ...j }) => ({
+    ...j,
+    truck_plate: (jobVehicle as unknown as { plate: string | null } | null)?.plate ?? plateOf.get(j.driver_id) ?? null,
+    location: null, provider_name: null,
   })) as unknown as JobRow[];
   const jobIds = jobs.map((j) => j.id);
   const { data: quotes } = jobIds.length
@@ -115,8 +129,7 @@ export async function getFleetData(fleetId: string): Promise<FleetData> {
     names,
     invites: (invitesRes.data ?? []) as FleetInviteRow[],
     invoices: (invoicesRes.data ?? []) as FleetInvoiceRow[],
-    // ponytail: no table holds truck positions (no location pings), so the map is an empty state.
-    trucks: [],
+    trucks,
     vehicles,
     depots,
     vehiclesError: !!(vehiclesRes.error || depotsRes.error),
