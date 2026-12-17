@@ -78,4 +78,5 @@ create trigger before_jobs_update_guard
 
 -- Claiming goes through claim_job (0030), which checks role, pool and race.
 drop policy "jobs: mechanic claims open job" on public.jobs;
-drop policy "jobs: towing_company claims open tow job" on public.jobs;
+-- 20261216214710 (atomic tow assignment) already removed this one.
+drop policy if exists "jobs: towing_company claims open tow job" on public.jobs;

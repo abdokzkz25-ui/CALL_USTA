@@ -6,16 +6,19 @@
 --      the mechanic themselves (reviews always count toward the mechanic).
 
 -- "manages own" was FOR ALL. Split it: no delete, and a clean start on insert.
+-- Each part keeps the role check from 20261217132000: current_role() is null
+-- for a suspended account, and an account with another role is not the driver.
 drop policy "jobs: driver manages own" on public.jobs;
 
 create policy "jobs: driver reads own"
   on public.jobs for select
-  using (driver_id = auth.uid());
+  using (driver_id = auth.uid() and public.current_role()::text = 'driver');
 
 create policy "jobs: driver creates own"
   on public.jobs for insert
   with check (
     driver_id = auth.uid()
+    and public.current_role()::text = 'driver'
     and status::text = 'requested'
     and mechanic_id is null
     and towing_company_id is null
@@ -28,8 +31,8 @@ create policy "jobs: driver creates own"
 -- Which columns and status moves are legal is checked by guard_job_update (0032).
 create policy "jobs: driver updates own"
   on public.jobs for update
-  using (driver_id = auth.uid())
-  with check (driver_id = auth.uid());
+  using (driver_id = auth.uid() and public.current_role()::text = 'driver')
+  with check (driver_id = auth.uid() and public.current_role()::text = 'driver');
 
 drop policy "reviews: participant inserts own" on public.reviews;
 

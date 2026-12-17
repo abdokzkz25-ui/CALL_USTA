@@ -255,6 +255,10 @@ describe('whole system', { concurrency: 1 }, () => {
     await manager.fill('input[name=name]', 'Ayşe Müdür');
     await manager.fill('input[name=phone]', '05321234567');
     await manager.fill('input[name=company]', 'Marmara Lojistik');
+    // The application lists the trucks: their number and a CSV with one row each.
+    await manager.fill('input[name=extra]', '1');
+    await manager.locator('input[name=fleet_csv]').setInputFiles({ name: 'trucks.csv', mimeType: 'text/csv', buffer: Buffer.from(
+      'plate,truck_type,make,model,year,depot_name,depot_address,depot_latitude,depot_longitude\n34 MRM 101,Tır,MAN,TGX,2021,Tuzla Depo,Tuzla İstanbul,40.8167,29.3000\n') });
     await manager.check('input[name=kvkk]');
     await manager.locator('form:has(input[name=kvkk]) button[type=submit]').click();
     await manager.locator('input[name=kvkk]').waitFor({ state: 'detached' });
